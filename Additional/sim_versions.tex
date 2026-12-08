@@ -193,12 +193,12 @@ implied $\sigma_\phi^2$ accordingly; the realised share is about $0.20$.
 
 \subsection{Measurement Error Model}
 
-Two parameterisations of the measurement error model are considered. Both generate $Z_i$
-as a function of the true exposure $A_i$ and calibration covariate $D_i$, and both
-satisfy the non-differential assumption by construction since $Z_i$ does not appear in
-the outcome equation.
+The primary measurement error model (Version A) generates $Z_i$ as a function of the true exposure $A_i$ and
+the calibration covariate $D_i$. A Berkson-direction alternative (Version C) is described below and is now
+the second error type studied. Both models satisfy the non-differential assumption by construction since
+$Z_i$ does not appear in the outcome equation.
 
-In both versions the measurement errors $\varepsilon_i = Z_i - \mathbb{E}[Z_i \mid A_i, D_i]$
+In both models the measurement errors $\varepsilon_i = Z_i - \mathbb{E}[Z_i \mid A_i, D_i]$
 are assumed conditionally independent across areas given $(A_i, D_i)$. This is a
 simplifying assumption: Gryparis et al.\ (2009) show that prediction errors from spatial
 models are spatially correlated because nearby areas share the same monitoring station
@@ -206,6 +206,8 @@ data when their surrogates are generated. Incorporating spatially correlated err
 listed as a potential extension.
 
 \paragraph{Version A: Classical error with Di-dependent mean (primary model, agreed with the supervisor).}
+
+In the analysis $\beta_{Z1}$ is not fixed: it is a bias parameter with a prior centred at 1, since the sensitivity studies show that a wrong fixed slope biases the causal effect about as much as a wrong reliability (see the notes in Section~\ref{sec:notes}). It is also varied when generating data, to test how well the method copes.
 
 Motivated by Wu et al.\ (2019), where covariates $D$ enter the model relating the true and
 error-prone exposures, $D_i$ enters through the mean of the surrogate, introducing systematic
@@ -217,7 +219,7 @@ Z_i \mid A_i, D_i \sim \mathcal{N}(\beta_{Z1} A_i + \beta_{Z2} D_i,\ \sigma_Z^2)
 \end{equation}
 This model is not fully identifiable when $A_i$ is latent: $\beta_{Z1}$ and $\sigma_Z^2$
 cannot be separately recovered from the marginal distribution of $Z_i$ without validation
-data.
+data. Only $\tau^2 = \mathrm{Var}(Z_i \mid \mathbf{X}_i, D_i) = \beta_{Z1}^2\sigma_A^2 + \sigma_Z^2$ is identified.
 
 \begin{itemize}
 \item \textbf{$\beta_{Z1}$}: attenuation. $\beta_{Z1} = 1$ centres the surrogate on the
@@ -238,36 +240,6 @@ surrogate, and in their simulations they generate the surrogate $W$ first and th
 Version A is therefore not their model with renamed coefficients: the two have different structure
 (see Version C), and their $\gamma$ cannot be reused as $\beta_Z$. Neither Wu et al.\ nor this document
 uses the terms classical or Berkson for these models; the labels are ours.
-
-\paragraph{Version B: Classical error with Di-dependent variance (earlier primary model, now an alternative).}
-
-$D_i$ enters through the variance of the surrogate, relaxing the homoscedasticity
-assumption of Josey et al.\ (2023) Assumption 2:
-\begin{equation}
-Z_i \mid A_i, D_i \sim \mathcal{N}\big(\exp(\beta_1 D_i)\,A_i,\ \sigma_Z^2(D_i)\big), \qquad
-\sigma_Z^2(D_i) = \exp(\eta_0 + \eta_1 D_i). \label{eq:errorB}
-\end{equation}
-The surrogate is not truncated; with $\eta_0 = -0.5$ a negative $Z_i$ is very rare (at most a couple of
-areas in occasional datasets) and is harmless because the Normal error model is exact.
-
-\begin{itemize}
-\item With $\eta_0 = -0.5$ the base value $\eta_1 = 0.5$ keeps the error SD moderate (median about
-0.7, 99th percentile about 1.8, typical maximum about 2.7). At $\eta_1 = 1$ the right tail of $D_i$ would give a handful
-of areas a far larger error SD, and these areas would carry most of the total error variance.
-\item The calibration slope $\exp(\beta_1 D_i)$ is close to 1 on average ($\beta_1 = -0.1$ gives a
-mean slope of about 1.0) but falls below 1 in areas far from monitors (roughly 0.7 to 0.8 for $D_i > 1.5$),
-so the surrogate is attenuated and also noisier in high-$D_i$ areas. The log link keeps the slope
-positive despite the long right tail of $D_i$
-\item $\eta_1 = \beta_1 = 0$ recovers Josey's homoscedastic, unattenuated Assumption 2 exactly
-\item $\exp(\eta_0 + \eta_1 D_i)$ ensures positivity and implies a log-linear
-(proportional) relationship: a unit increase in $D_i$ multiplies the error variance by
-$\exp(\eta_1)$, natural for distance-based quantities (Gryparis et al., 2009)
-\item Unlike Version A, there is no directional shift in the mean; the departures from classical
-error are an attenuation and a noise magnitude that both depend on $D_i$
-\item This version is identifiable: the marginal variance of $Z_i$ given
-$(\mathbf{X}_i, D_i)$ is $\exp(2\beta_1 D_i)\,(\sigma_A^2 + \sigma_\phi^2 \bar{q}) + \exp(\eta_0 + \eta_1 D_i)$,
-allowing estimation of $(\eta_0, \eta_1)$ without observing $A_i$
-\end{itemize}
 
 \paragraph{Version C: Berkson-direction error with a $D_i$ shift (possible specification, not implemented).}
 
@@ -388,8 +360,7 @@ practice in air pollution epidemiology
 \centering
 \small
 \caption{Simulation parameters.
-Version A and Version B refer to the two error model parameterisations in
-Section~\ref{sec:base}. $R^2_\phi$ denotes the proportion of $\text{Var}(A_i)$
+$R^2_\phi$ denotes the proportion of $\text{Var}(A_i)$
 explained by the spatial random effect.}
 \label{tab:params}
 \begin{tabular}{L{3.5cm} L{1.5cm} L{2.8cm} L{5.4cm}}
@@ -420,10 +391,6 @@ Directional bias & $\beta_{Z2}$ & 0.5 & Shift per SD of $D_i$; 0 = no bias,
 $>0$ = overestimation in high-$D_i$ areas \\
 Noise variance & $\sigma_Z^2$ & 1 & Fixed moderate noise; reliability $\mathrm{Var}(A)/\mathrm{Var}(Z) \approx 0.83$ \\
 \midrule
-\multicolumn{4}{l}{\textit{Error model Version B}} \\
-Baseline variance & $\eta_0$ & $-0.5$ & $\exp(-0.5) \approx 0.61$ at $D_i = 0$; reliability $\mathrm{Var}(A)/\mathrm{Var}(Z) \approx 0.77$ \\
-Di-slope & $\eta_1$ & 0.5 & Moderate heteroscedasticity; $\eta_1 = 0$ recovers Josey \\
-Attenuation slope & $\beta_1$ & $-0.1$ & Calibration slope $\exp(\beta_1 D_i)$: about 1 on average, roughly 0.7 to 0.8 far from monitors \\
 \midrule
 \multicolumn{4}{l}{\textit{Outcome}} \\
 Intercept & & $-3$ & $\approx 5\%$ baseline event rate (CLSA) \\
@@ -449,10 +416,10 @@ concentration.
 \textbf{Empirical}: actual FSA-to-NAPS distances from Statistics Canada shapefiles.
 
 \paragraph{Error model alternatives.}
-\textbf{Version A vs Version B}: Data generated under Version A (directional bias,
-$\beta_{Z2} \in \{0, 1, 2\}$) but analysed with a Version B error model. Quantifies
-performance degradation when the true error has directional bias that the proposed method
-does not model. $\beta_{Z2} = 0$ provides an internal consistency check.
+\textbf{Calibration slope}: data generated with $\beta_{Z1} \in \{0.7, 1.4\}$ (and $\sigma_Z = \beta_{Z1}$, so the
+true reliability stays at 0.69) but analysed with $\beta_{Z1}$ fixed near 1; this quantifies the cost of the
+fixed-slope assumption. \textbf{Directional bias}: $\beta_{Z2} \in \{0, 1, 2\}$ with $\beta_{Z2} = 0$ as an internal
+consistency check. \textbf{Berkson direction}: Version C, see below.
 
 \paragraph{Spatial correlation.}
 \textbf{Scenario B ($\rho_A = 0$)}: spatially independent exposures. Directly comparable
@@ -483,6 +450,71 @@ conditional curves.
 $\log(A_i) \sim \mathcal{N}(1.68, 0.54)$ matching Ontario moments: median 5.4, mean 7,
 SD 5.9. Captures extreme wildfire events (99th percentile $\approx 26$ $\mu$g/m$^3$)
 that the Normal cannot represent.
+
+\section{Notes on the measurement error models}
+\label{sec:notes}
+
+These are my observations after reading Innes et al.\ (2021, \textit{Epidemiologic Reviews}), a review of
+measurement error aimed at epidemiologists, and are written to give context for the switch to a single primary error model.
+
+\subsection{Classical error with a calibration covariate}
+
+In its basic form classical error is $Z = A + U$ with $U \sim \mathcal{N}(0, \sigma_Z^2)$: the surrogate scatters around the
+truth and is noisier than it. Our primary model adds two things: a covariate $D$ that shifts the mean of the surrogate,
+and a slope on $A$,
+\[
+Z_i = \beta_{Z1} A_i + \beta_{Z2} D_i + \varepsilon_i, \qquad \varepsilon_i \sim \mathcal{N}(0, \sigma_Z^2).
+\]
+We first considered fixing $\beta_{Z1}$ at 1 to keep the model simple, but the sensitivity studies show it matters, so it is kept as a bias parameter with a prior. With $\beta_{Z1} = 1$ and
+$\beta_{Z2} \neq 0$ the surrogate is biased for the latent exposure through a systematic error that is driven entirely by the
+calibration variable $D$ (for example, distance to the nearest monitor), on top of random noise.
+
+Innes et al.\ say that the classical model can be extended: the error variance can depend on other variables
+(heteroscedastic), the error can be a function of another variable, a bias coefficient can be added (for example from faulty
+equipment), or the error can be multiplicative. Our model uses two of these (a bias coefficient and an error that depends on
+another variable), so it is consistent with how the literature describes extensions of the classical model, although the review
+does not present this exact form as a standard model.
+
+\subsection{Reliability and validity}
+
+Innes et al.\ separate reliability from validity. Validity asks whether an instrument measures what it is meant to measure, and
+has little to do with precision. Reliability is repeatability. Reliability is often used as a stand-in for validation evidence, and
+researchers often fall back on it when validation evidence was not collected or when no gold standard exists. That is our
+situation, since we have no gold standard for the exposure, and it is the reason our bias parameters are reliability-type quantities with
+stated priors and not estimates from validation data. It also means a high reliability should not be read as
+evidence that the surrogate is valid: a surrogate can be repeatable and still systematically biased.
+
+\subsection{Berkson error}
+
+In the Berkson model the direction is flipped: the measured value is fixed and the true value varies around it,
+$A = Z + N$ with $N \sim \mathcal{N}(0, \sigma_N^2)$. The true value is a function of the measured value and the error. Innes et
+al.\ give the example of radon: monitors in participants' homes give a measured level, but each person's true exposure
+depends on time spent at home and proximity to ventilation, so the true exposure varies around the monitor reading.
+
+This looks very close to the role of a calibration variable in our setting. Proximity matters for how well a monitor or a
+surrogate describes the actual exposure of people in a given place, which is the same kind of mechanism as distance to the
+monitoring network in $D_i$. In the current Berkson simulation $D_i$ plays no part (the error is homoscedastic and independent of
+$Z$); a $D_i$-dependent Berkson error (for example $\sigma_N$ growing with distance) would be a natural extension.
+
+The review states that Berkson error does not lead to bias, only to less precise estimates of the association, as long as the
+error is independent of the outcome and the other covariates in the model. This agrees with our own check that, with a log link and
+normal error, the naive slope on $Z$ is unattenuated in the Berkson simulation. It does not mean Berkson error is harmless for
+the whole exposure--response curve, since $E[f(A) \mid Z] \neq f(Z)$ for a nonlinear $f$.
+
+\subsection{Differential and dependent error}
+
+Innes et al.\ describe two ways errors can be more serious than random noise. \textit{Differential} error means the error
+depends on the outcome, so the measured exposure carries information about the outcome that the true exposure does not (for example
+recall of exposure after the outcome is known). \textit{Dependent} error means the errors in the exposure and in the outcome are
+correlated (for example both come from the same self-reported interview). Neither is covered by the standard correction
+methods, and the direction of the bias is hard to predict.
+
+In our simulation neither applies, by construction: $Z_i$ never enters the outcome equation, and $Y_i$ is generated from $A_i$
+and $\mathbf{X}_i$ only (the non-differential assumption in Section~3). In the application the surrogate is a spatiotemporal
+prediction model of PM$_{2.5}$ and the outcome is a count of health events, so the two come from different sources and
+same-source dependence is not an obvious concern. Possible exceptions to examine are a surrogate model built with health or
+population information, and areas where prediction errors share unmeasured area characteristics with the outcome; the
+spatially correlated measurement error noted in Section~\ref{sec:extensions} is a related but different issue.
 
 \section{Performance Metrics}
 
@@ -551,9 +583,8 @@ regressed on covariates is to model the log-exposure directly:
 so that $A_i = \exp(\log A_i) > 0$ always. The parameters are matched to Ontario
 PM$_{2.5}$ empirical moments: setting $\gamma_0 = 1.68$ and $\sigma_{\log A} = 0.73$
 gives $\mathbb{E}[A_i] \approx 7$ $\mu$g/m$^3$ and $\text{SD}(A_i) \approx 5.9$
-$\mu$g/m$^3$, matching the provincial monitoring data. The error model in Version B
-would then operate on the log scale as $\log(Z_i) \mid \log(A_i), D_i \sim
-\mathcal{N}(\log(A_i), \exp(\eta_0 + \eta_1 D_i))$, giving multiplicative error on the
+$\mu$g/m$^3$, matching the provincial monitoring data. A classical error model on the log scale, $\log(Z_i) \mid \log(A_i), D_i \sim
+\mathcal{N}(\log(A_i) + \beta_{Z2} D_i, \sigma_Z^2)$, would give multiplicative error on the
 original scale.
 \end{itemize}
 

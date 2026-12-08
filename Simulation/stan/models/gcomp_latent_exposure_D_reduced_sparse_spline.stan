@@ -37,6 +37,7 @@ data {
   int<lower=1> G;
   array[N] int<lower=0> Y;
   vector<lower=1>[N] pop;
+  int<lower=0, upper=1> rate_est;   // 1: theta is the average rate per person (no population weight); 0: average count per area
   matrix[N, 4] X;
   vector[N] Z;
   vector[N] D;                   // covariate that shifts the surrogate (mean 0, variance 1)
@@ -117,7 +118,12 @@ generated quantities {
     vector[N] w = dirichlet_rng(rep_vector(1, N));
     vector[N] xb = X * beta_X;
     for (g in 1:G) {
-      theta[g] = dot_product(w, pop .* exp(beta0 + Bg[g] * beta_A + xb + phi));
+      vector[N] rate_g = exp(beta0 + Bg[g] * beta_A + xb + phi);
+      if (rate_est == 1) {
+        theta[g] = dot_product(w, rate_g);
+      } else {
+        theta[g] = dot_product(w, pop .* rate_g);
+      }
     }
   }
 }

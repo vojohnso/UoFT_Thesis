@@ -2,7 +2,6 @@
 // The surrogate is Z = beta_Z1 * A + beta_Z2 * D + noise
 // only tau^2 = beta_Z1^2 * sigma_A^2 + sigma_Z^2 = Var(Z | X, D) is identified from the data
 // the split is the reliability rel = beta_Z1^2 * sigma_A^2 / tau^2, which is NOT identified
-// beta_Z1 (calibration slope) is also not identified; its prior is lognormal(0, beta_Z1_sd) - we can use an extremely tiny beta_Z1_sd to fix it at 1 if needed
 // Approximately beta_A = beta_Z1 * beta_naive / rel so rel and beta_Z1 are the two bias parameters for the causal effect
 
 functions {

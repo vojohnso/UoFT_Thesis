@@ -1,16 +1,23 @@
 library(MASS)
-library(spdep)
 
 # ============================================================
 # Spatial helpers
 # ============================================================
 
-# Build I x I rook contiguity adjacency matrix for a sqrt(I) x sqrt(I) grid
+# Build I x I rook contiguity adjacency matrix for a sqrt(I) x sqrt(I) grid (base R; cells numbered down the columns,
+# the same matrix spdep::nb2mat(spdep::cell2nb(g, g, "rook"), style = "B") gives, without needing the spdep package)
 make_adj_matrix <- function(I) {
   g <- sqrt(I)
   if (g != floor(g)) stop("I must be a perfect square (e.g. 100, 196, 400)")
-  nb <- cell2nb(nrow = g, ncol = g, type = "rook")
-  W <- nb2mat(nb, style = "B", zero.policy = TRUE)
+  id <- matrix(seq_len(I), nrow = g)
+  W <- matrix(0, I, I)
+  for (i in seq_len(g)) for (j in seq_len(g)) {
+    for (d in list(c(-1, 0), c(1, 0), c(0, -1), c(0, 1))) {
+      ii <- i + d[1]
+      jj <- j + d[2]
+      if (ii >= 1 && ii <= g && jj >= 1 && jj <= g) W[id[i, j], id[ii, jj]] <- 1
+    }
+  }
   W
 }
 
@@ -51,6 +58,12 @@ erf_terms <- function(a, Xi1, out_form) {
   } else if (out_form == "quadratic") {
     # Vertex at a = 13 (10 + 0.30/(2*0.05)), inside the [5,15] evaluation window
     0.30*(a - 10) - 0.05*(a - 10)^2
+  } else if (out_form == "null") {
+    0 * a   # no exposure effect (beta_A = 0, flat curve): checks that regions do not exclude zero by chance
+  } else if (out_form %in% c("josey", "sinusoidal")) {   # "sinusoidal" is the current name; "josey" kept so older scripts and results still run
+    # Josey et al. 2023 shape, with their effect 0.25(a-8) - 0.75cos[pi(a-6)/4] - 0.25(a-10)x1 scaled by 0.4 (trend slope 0.1 as in our linear form),
+    # centred so that f(10) = 0 (the constant only moves the baseline rate). The x1 interaction is unbounded, as in Josey.
+    0.10*(a - 8) - 0.30*cos(pi*(a - 6)/4) - 0.5 - 0.10*(a - 10)*Xi1
   } else {
     # Up, local max (a ~ 9), down, local min (a ~ 12.5), up: a linear trend plus one sine wave
     # The tanh interaction is bounded (<= 0.25 per SD of Xi1), unlike Josey's (a - 10)*x1
@@ -58,8 +71,8 @@ erf_terms <- function(a, Xi1, out_form) {
   }
 }
 
-# Area populations: log-normal, median about 4,900 (log-scale mean 8.5, SD 1.2)
-draw_populations <- function(n) pmax(round(exp(rnorm(n, mean = 8.5, sd = 1.2))), 1)
+# Area populations: log-normal, median about 665, CV about 0.65 (log-scale mean 6.5, SD 0.6); similar spread to Josey et al. 2023 (offsets Uniform(10, 1000), CV 0.57)
+draw_populations <- function(n) pmax(round(exp(rnorm(n, mean = 6.5, sd = 0.6))), 1)
 
 # ============================================================
 # Data generating mechanism
@@ -97,7 +110,7 @@ draw_populations <- function(n) pmax(round(exp(rnorm(n, mean = 8.5, sd = 1.2))),
 # sigma_N:  Berkson error SD (must be below sigma_A)
 # eta0, eta1, beta1: Option B only. exp(eta0) is the error variance at Di = 0; eta1 is the Di-slope of the log
 #           variance (eta1 = 0 is Josey's homoscedastic Assumption 2); exp(beta1*Di) is the attenuation slope
-# out_form: ERF functional form: linear / quadratic / nonlinear
+# out_form: ERF functional form: linear / quadratic / nonlinear / josey
 # xi:       NegBin dispersion, xi = Inf gives Poisson (base model)
 
 data.generate <- function(seed = 1006092577,
@@ -119,7 +132,7 @@ data.generate <- function(seed = 1006092577,
                           eta0 = -0.5,
                           eta1 = 0.5,
                           beta1 = -0.1,
-                          out_form = c("linear", "quadratic", "nonlinear"),
+                          out_form = c("linear", "quadratic", "nonlinear", "josey", "sinusoidal", "null"),
                           xi = Inf) {
   if (!is.null(seed)) set.seed(seed)
   out_form <- match.arg(out_form)
@@ -135,7 +148,10 @@ data.generate <- function(seed = 1006092577,
   # Di: standardised Gamma(2,1) distance proxy, mean 0 var 1 after standardisation
   # Ni: log-normal population sizes anchored to Ontario FSA Census distribution
   Xc <- draw_confounders(I)
-  Xi1 <- Xc$Xi1; Xi2 <- Xc$Xi2; Xi3 <- Xc$Xi3; Xi4 <- Xc$Xi4
+  Xi1 <- Xc$Xi1
+  Xi2 <- Xc$Xi2
+  Xi3 <- Xc$Xi3
+  Xi4 <- Xc$Xi4
   Di_raw <- rgamma(I, shape = 2, rate = 1)
   Di <- (Di_raw - 2) / sqrt(2)
   Ni <- draw_populations(I)
@@ -225,8 +241,11 @@ data.generate <- function(seed = 1006092577,
 #   true_erf:     this dataset's own areas (sample / finite-population truth, as in Josey et al. 2023)
 #   true_erf_pop: a very large simulated population of areas (the population estimand)
 
+# options(theta_rate = TRUE) (default): theta(a) is the average rate per area, (1/I) sum_i r_i(a), with no population weight;
+# FALSE gives the average count per area (1/I) sum_i Ni r_i(a). The Stan models use the same switch (data rate_est).
 avg_count <- function(a, Xi1, Xi2, Xi3, Xi4, Ni, out_form, phi = 0) {
-  mean(Ni * exp(-3 + erf_terms(a, Xi1, out_form) + cov_effects(Xi1, Xi2, Xi3, Xi4) + phi))
+  wt <- if (isTRUE(getOption("theta_rate", TRUE))) 1 else Ni
+  mean(wt * exp(-3 + erf_terms(a, Xi1, out_form) + cov_effects(Xi1, Xi2, Xi3, Xi4) + phi))
 }
 
 true_erf <- function(a.vals, data) {
@@ -241,12 +260,18 @@ true_erf <- function(a.vals, data) {
 # the expected count is multiplied by mean_i exp(Var(phi_i) / 2), since E[exp(phi_i)] = exp(Var(phi_i) / 2).
 true_erf_pop <- function(a.vals, out_form, n_mc = 2e6, seed = 5155,
                          spatial_in = "exposure", n_areas = 400, rho_A = 0.9, phi_sd_outcome = 0.3) {
+  # restore the caller's random stream afterwards, so the fixed truth seed does not reset later random draws
+  if (exists(".Random.seed", envir = globalenv())) {
+    old <- get(".Random.seed", envir = globalenv())
+    on.exit(assign(".Random.seed", old, envir = globalenv()))
+  }
   set.seed(seed)
   Xc <- draw_confounders(n_mc)
   Ni <- draw_populations(n_mc)
   spatial_factor <- 1
   if (spatial_in == "outcome" && rho_A > 0) {
-    W <- make_adj_matrix(n_areas); dq <- diag(solve(diag(rowSums(W)) - rho_A * W))
+    W <- make_adj_matrix(n_areas)
+    dq <- diag(solve(diag(rowSums(W)) - rho_A * W))
     spatial_factor <- mean(exp(phi_sd_outcome^2 * dq / mean(dq) / 2))
   }
   spatial_factor * sapply(a.vals, function(a) avg_count(a, Xc$Xi1, Xc$Xi2, Xc$Xi3, Xc$Xi4, Ni, out_form))

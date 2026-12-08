@@ -1,4 +1,5 @@
 Simulation/output/
+Simulation/cluster_upload/
 
 # macOS / R / LaTeX clutter
 .DS_Store

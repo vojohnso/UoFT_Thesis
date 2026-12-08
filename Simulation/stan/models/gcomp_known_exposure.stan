@@ -4,7 +4,8 @@ data {
   int<lower=1> K;                // spline degrees of freedom
   int<lower=1> G;                // exposure grid values
   array[N] int<lower=0> Y;       // event counts
-  vector<lower=1>[N] pop;        // populations (offset)
+  vector<lower=1>[N] pop;
+  int<lower=0, upper=1> rate_est;   // 1: theta is the average rate per person (no population weight); 0: average count per area        // populations (offset)
   matrix[N, 4] X;                // confounders
   matrix[N, K] B;                // spline basis at each area's exposure
   matrix[G, K] Bg;               // spline basis at the grid values
@@ -34,7 +35,12 @@ generated quantities {
     vector[N] w = dirichlet_rng(rep_vector(1, N));   // Bayesian bootstrap weights
     vector[N] xb = X * beta_X;
     for (g in 1:G) {
-      theta[g] = dot_product(w, pop .* exp(beta0 + Bg[g] * beta_A + xb));
+      vector[N] rate_g = exp(beta0 + Bg[g] * beta_A + xb);
+      if (rate_est == 1) {
+        theta[g] = dot_product(w, rate_g);
+      } else {
+        theta[g] = dot_product(w, pop .* rate_g);
+      }
     }
   }
 }

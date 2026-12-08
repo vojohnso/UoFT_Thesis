@@ -22,6 +22,7 @@ make_stan_data <- function(sim, exposure = c("oracle", "naive"), df = 5,
     G = length(a_grid),
     Y = as.integer(sim$Yi),
     pop = as.numeric(sim$Ni),
+    rate_est = as.integer(isTRUE(getOption("theta_rate", TRUE))),
     X = as.matrix(sim[, c("Xi1", "Xi2", "Xi3", "Xi4")]),
     B = sweep(B, 2, centre),
     Bg = sweep(Bg, 2, centre)
@@ -38,6 +39,7 @@ make_stan_data_latent <- function(sim, sigma_Z, a_grid = seq(5, 15, by = 1)) {
     G = length(a_grid),
     Y = as.integer(sim$Yi),
     pop = as.numeric(sim$Ni),
+    rate_est = as.integer(isTRUE(getOption("theta_rate", TRUE))),
     X = as.matrix(sim[, c("Xi1", "Xi2", "Xi3", "Xi4")]),
     Z = as.numeric(sim$Zi),
     sigma_Z = sigma_Z,
@@ -76,11 +78,23 @@ make_stan_data_berkson <- function(sim, a_grid = seq(5, 15, by = 1)) {
   c(d, car_structure(nrow(sim)))
 }
 
+# Spline knots on the standardised surrogate scale: boundary knots at the 5% / 95% quantiles of Z, interior knots at
+# equal-spaced quantiles; df = number of basis columns (df + 1 knots). Returns the Stan data entries K, knots, centre, scale
+spline_knots_data <- function(Z, df) {
+  centre <- mean(Z)
+  scale <- sd(Z)
+  q <- quantile(Z, c(0.05, seq(0, 1, length.out = df + 1)[-c(1, df + 1)], 0.95), names = FALSE)
+  list(K = df + 1L, knots = (q - centre) / scale, centre = centre, scale = scale)
+}
+
 # Spline version of the reduced model: the basis is built in Stan from the latent A, so only the knots are passed.
-# Boundary knots at the 5% / 95% quantiles of Z, interior knots at equal-spaced quantiles; df = number of basis columns.
 make_stan_data_latent_D_spline <- function(sim, a_grid = seq(5, 15, by = 1), df = 3) {
   d <- make_stan_data_latent_D_priors(sim, a_grid)
-  centre <- mean(d$Z); scale <- sd(d$Z)
-  q <- quantile(d$Z, c(0.05, seq(0, 1, length.out = df + 1)[-c(1, df + 1)], 0.95), names = FALSE)
-  c(d, list(K = df + 1L, knots = (q - centre) / scale, centre = centre, scale = scale))
+  c(d, spline_knots_data(d$Z, df))
+}
+
+# Spline version of the Berkson latent model (same knots as the classical spline model)
+make_stan_data_berkson_spline <- function(sim, a_grid = seq(5, 15, by = 1), df = 3) {
+  d <- make_stan_data_berkson(sim, a_grid)
+  c(d, spline_knots_data(d$Z, df))
 }
