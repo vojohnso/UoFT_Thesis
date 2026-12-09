@@ -1,4 +1,5 @@
-# Check the packages and compile every Stan model once, so parallel jobs don't all compile at the same time.
+# Check the packages and compile every Stan model once, so parallel jobs don't all compile
+# at the same time.
 # Run it once from the Simulation folder before submitting jobs: Rscript stan/scripts/compile_all.R
 
 for (pkg in c("rstan", "MASS", "coda", "splines", "ggplot2")) {

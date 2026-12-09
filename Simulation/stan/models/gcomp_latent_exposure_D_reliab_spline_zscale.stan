@@ -1,6 +1,9 @@
-// Z-scale spline model: natural cubic spline in A' = slope * A (the surrogate scale), reliability parameterisation, shift 0.
-// The slope is not part of the fit: it is drawn from Uniform(beta_Z1_lo, beta_Z1_hi) in generated quantities, and theta(a) is the curve at A' = slope * a.
-// With the slope fixed at 1 this is the same posterior as gcomp_latent_exposure_D_reliab_spline.stan. Initialise A = Z in R.
+// Z-scale spline model: natural cubic spline in A' = slope * A (the surrogate scale),
+// reliability parameterisation, shift 0.
+// The slope is not part of the fit: it is drawn from Uniform(beta_Z1_lo, beta_Z1_hi) in
+// generated quantities, and theta(a) is the curve at A' = slope * a.
+// With the slope fixed at 1 this is the same posterior as
+// gcomp_latent_exposure_D_reliab_spline.stan. Initialise A = Z in R.
 functions {
   // natural cubic spline basis, K knots give K - 1 columns, linear beyond the boundary knots
   matrix ns_basis(vector x, vector knots) {
@@ -9,14 +12,18 @@ functions {
     matrix[n, K - 1] B;
     vector[n] d_last;
     B[, 1] = x;
-    d_last = (pow(fmax(x - knots[K - 1], 0), 3) - pow(fmax(x - knots[K], 0), 3)) / (knots[K] - knots[K - 1]);
+    d_last = (pow(fmax(x - knots[K - 1], 0), 3) - pow(fmax(x - knots[K], 0), 3))
+             / (knots[K] - knots[K - 1]);
     for (k in 1:(K - 2)) {
-      B[, k + 1] = (pow(fmax(x - knots[k], 0), 3) - pow(fmax(x - knots[K], 0), 3)) / (knots[K] - knots[k]) - d_last;
+      B[, k + 1] = (pow(fmax(x - knots[k], 0), 3) - pow(fmax(x - knots[K], 0), 3))
+                   / (knots[K] - knots[k]) - d_last;
     }
     return B;
   }
-  // log density of phi ~ CAR(precision tau * (D - alpha * W)), up to a constant (the sum of log D is dropped)
-  real sparse_car_lpdf(vector phi, real tau, real alpha, array[,] int W_sparse, vector D_sparse, vector lambda, int n, int W_n) {
+  // log density of phi ~ CAR(precision tau * (D - alpha * W)), up to a constant (the sum
+  // of log D is dropped)
+  real sparse_car_lpdf(vector phi, real tau, real alpha, array[,] int W_sparse,
+                       vector D_sparse, vector lambda, int n, int W_n) {
     row_vector[n] phit_D = (phi .* D_sparse)';
     row_vector[n] phit_W = rep_row_vector(0, n);
     vector[n] ldet_terms;

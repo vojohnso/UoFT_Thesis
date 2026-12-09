@@ -1,8 +1,11 @@
-// Oracle / naive benchmark matched to the Z-scale joint models: same priors on beta0, beta_X, beta_A and the CAR terms,
+// Oracle / naive benchmark matched to the Z-scale joint models: same priors on beta0,
+// beta_X, beta_A and the CAR terms,
 // and the exposure basis (B, Bg) is built in R exactly as the joint model builds it.
 functions {
-  // log density of phi ~ CAR(precision tau * (D - alpha * W)), up to a constant (the sum of log D is dropped)
-  real sparse_car_lpdf(vector phi, real tau, real alpha, array[,] int W_sparse, vector D_sparse, vector lambda, int n, int W_n) {
+  // log density of phi ~ CAR(precision tau * (D - alpha * W)), up to a constant (the sum
+  // of log D is dropped)
+  real sparse_car_lpdf(vector phi, real tau, real alpha, array[,] int W_sparse,
+                       vector D_sparse, vector lambda, int n, int W_n) {
     row_vector[n] phit_D = (phi .* D_sparse)';
     row_vector[n] phit_W = rep_row_vector(0, n);
     vector[n] ldet_terms;
@@ -21,7 +24,9 @@ data {
   int<lower=1> G;                // exposure grid values
   array[N] int<lower=0> Y;       // event counts
   vector<lower=1>[N] pop;
-  int<lower=0, upper=1> rate_est;   // 1: theta is the average rate per person (no population weight); 0: average count per area        // populations (offset)
+  // 1: theta is the average rate per person (no population weight); 0: average count per
+  // area        // populations (offset)
+  int<lower=0, upper=1> rate_est;
   matrix[N, 4] X;                // confounders
   matrix[N, K] B;                // spline basis at each area's exposure
   matrix[G, K] Bg;               // spline basis at the grid values

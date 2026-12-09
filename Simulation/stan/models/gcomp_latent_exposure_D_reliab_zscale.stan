@@ -1,14 +1,21 @@
 // reliability parameterisation, latent exposure on the surrogate's own scale
-// A' = beta_Z1 * A is the true exposure expressed in the surrogate's units, so the surrogate is Z = A' + beta_Z2 * D + noise (slope exactly 1)
-// and the fitted model has one bias parameter, the reliability rel (share of Var(Z | X, D) that is signal; not identified, bounded prior).
-// The calibration slope beta_Z1 is not identified and is NOT fitted: the data identify beta_A_zs = beta_A / beta_Z1, the log rate ratio per unit of A',
-// and beta_Z1 ~ uniform(beta_Z1_lo, beta_Z1_hi) is drawn from its prior afterwards (generated quantities): beta_A = beta_A_zs * beta_Z1,
-// and theta(a) is the g-computation at the true exposure a, i.e. at A' = beta_Z1 * a. beta_Z1 is therefore never updated by the data.
+// A' = beta_Z1 * A is the true exposure expressed in the surrogate's units, so the
+// surrogate is Z = A' + beta_Z2 * D + noise (slope exactly 1)
+// and the fitted model has one bias parameter, the reliability rel (share of Var(Z | X,
+// D) that is signal; not identified, bounded prior).
+// The calibration slope beta_Z1 is not identified and is NOT fitted: the data identify
+// beta_A_zs = beta_A / beta_Z1, the log rate ratio per unit of A',
+// and beta_Z1 ~ uniform(beta_Z1_lo, beta_Z1_hi) is drawn from its prior afterwards
+// (generated quantities): beta_A = beta_A_zs * beta_Z1,
+// and theta(a) is the g-computation at the true exposure a, i.e. at A' = beta_Z1 * a.
+// beta_Z1 is therefore never updated by the data.
 // The location of A' is anchored by Z (offset 0).
 
 functions {
-  // log density of phi ~ CAR(precision tau * (D - alpha * W)), up to a constant (the sum of log D is dropped)
-  real sparse_car_lpdf(vector phi, real tau, real alpha, array[,] int W_sparse, vector D_sparse, vector lambda, int n, int W_n) {
+  // log density of phi ~ CAR(precision tau * (D - alpha * W)), up to a constant (the sum
+  // of log D is dropped)
+  real sparse_car_lpdf(vector phi, real tau, real alpha, array[,] int W_sparse,
+                       vector D_sparse, vector lambda, int n, int W_n) {
     row_vector[n] phit_D = (phi .* D_sparse)';
     row_vector[n] phit_W = rep_row_vector(0, n);
     vector[n] ldet_terms;
@@ -26,19 +33,25 @@ data {
   int<lower=1> G;
   array[N] int<lower=0> Y;
   vector<lower=1>[N] pop;
-  int<lower=0, upper=1> rate_est;   // 1: theta is the average rate per person (no population weight); 0: average count per area
+  // 1: theta is the average rate per person (no population weight); 0: average count per
+  // area
+  int<lower=0, upper=1> rate_est;
   matrix[N, 4] X;
   vector[N] Z;
   vector[N] D;                   // covariate that shifts the surrogate (mean 0, variance 1)
   vector[G] a_grid;
   matrix[N, N] W;                // adjacency matrix
-  real<lower=0, upper=1> rel_lo;           // rel ~ uniform(rel_lo, rel_hi): plausible range for the reliability of Z
+  // rel ~ uniform(rel_lo, rel_hi): plausible range for the reliability of Z
+  real<lower=0, upper=1> rel_lo;
   real<lower=rel_lo, upper=1> rel_hi;      // (share of Var(Z | X, D) that is signal)
-  real<lower=0> beta_Z1_lo;       // beta_Z1 ~ uniform(beta_Z1_lo, beta_Z1_hi): a bounded range, so posterior means of theta stay finite
+  // beta_Z1 ~ uniform(beta_Z1_lo, beta_Z1_hi): a bounded range, so posterior means of
+  // theta stay finite
+  real<lower=0> beta_Z1_lo;
   real<lower=beta_Z1_lo> beta_Z1_hi;
   real beta_A_mean;              // beta_A ~ normal(beta_A_mean, beta_A_sd)
   real<lower=0> beta_A_sd;
-  real<lower=0> sdZ;             // SD of the observed surrogate: sets the scale of the weak priors below
+  // SD of the observed surrogate: sets the scale of the weak priors below
+  real<lower=0> sdZ;
 }
 
 transformed data {
@@ -65,7 +78,8 @@ transformed data {
 
 parameters {
   real beta0;
-  real beta_A_zs;                          // log rate ratio per unit of A' (surrogate-scale exposure) = beta_A / beta_Z1
+  // log rate ratio per unit of A' (surrogate-scale exposure) = beta_A / beta_Z1
+  real beta_A_zs;
   vector[4] beta_X;
   real gamma0;
   vector[4] gamma_A;
@@ -86,17 +100,22 @@ transformed parameters {
 model {
   // Weakly informative priors scaled to the observed data
   beta0 ~ normal(0, 10);                 // simulation truth -4 (rate at A = 0)
-  beta_A_zs ~ normal(beta_A_mean, beta_A_sd);         // log rate ratio per unit of exposure; simulation truth 0.1
-  beta_X ~ normal(0, 1);                 // X is standardised; simulation truth (-0.5, -0.25, 0.25, 0.5)
+  // log rate ratio per unit of exposure; simulation truth 0.1
+  beta_A_zs ~ normal(beta_A_mean, beta_A_sd);
+  // X is standardised; simulation truth (-0.5, -0.25, 0.25, 0.5)
+  beta_X ~ normal(0, 1);
   gamma0 ~ normal(mean_Z, 2 * sdZ);      // simulation truth 10
   gamma_A ~ normal(0, 2 * sdZ);          // simulation truth (-0.75, 0.75, -0.75, 0.75)
   sigma_phi ~ cauchy(0, 1);              // simulation truth 0.446 at 100 areas
   rho ~ beta(2, 1);                      // simulation truth 0.9
   beta_Z2 ~ normal(0, 2 * sdZ);          // simulation truth 0.5
-  tau ~ normal(0, 2 * sdZ);              // SD of Z given X and D (identified); simulation truth sqrt(1.5^2 + 1^2) = 1.80
+  // SD of Z given X and D (identified); simulation truth sqrt(1.5^2 + 1^2) = 1.80
+  tau ~ normal(0, 2 * sdZ);
   // Bias parameters (not identified): the priors carry the external information
-  // rel ~ uniform(rel_lo, rel_hi) is implied by its bounds; reliability of Z; simulation truth 1.5^2 / (1.5^2 + 1^2) = 0.69
-  // beta_Z1 (calibration slope of Z on A, simulation truth 1) is not in the fitted model: it is drawn from its prior in generated quantities
+  // rel ~ uniform(rel_lo, rel_hi) is implied by its bounds; reliability of Z; simulation
+  // truth 1.5^2 / (1.5^2 + 1^2) = 0.69
+  // beta_Z1 (calibration slope of Z on A, simulation truth 1) is not in the fitted model:
+  // it is drawn from its prior in generated quantities
 
   phi ~ sparse_car(inv_square(sigma_phi), rho, W_sparse, D_sparse, lambda, N, W_n);
   A ~ normal(gamma0 + X * gamma_A, sigma_A);
@@ -105,14 +124,16 @@ model {
 }
 
 generated quantities {
-  real beta_Z1 = uniform_rng(beta_Z1_lo, beta_Z1_hi);   // prior draw of the calibration slope (the data do not inform it)
+  // prior draw of the calibration slope (the data do not inform it)
+  real beta_Z1 = uniform_rng(beta_Z1_lo, beta_Z1_hi);
   real beta_A = beta_A_zs * beta_Z1;             // log rate ratio per unit of the TRUE exposure
   vector[G] theta;
   {
     vector[N] w = dirichlet_rng(rep_vector(1, N));
     vector[N] xb = X * beta_X;
     for (g in 1:G) {
-      // true exposure a_grid[g] corresponds to A' = beta_Z1 * a_grid[g], so beta_A_zs * (beta_Z1 * a) = beta_A * a
+      // true exposure a_grid[g] corresponds to A' = beta_Z1 * a_grid[g], so beta_A_zs *
+      // (beta_Z1 * a) = beta_A * a
       vector[N] rate_g = exp(beta0 + beta_A * a_grid[g] + xb + phi);
       if (rate_est == 1) {
         theta[g] = dot_product(w, rate_g);
