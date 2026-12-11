@@ -1,0 +1,191 @@
+\documentclass[11pt]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath, amssymb, booktabs}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\title{Simulation set up: the simple case}
+\author{}
+\date{}
+
+\begin{document}
+\maketitle
+
+We have areas $i = 1, \dots, n$. We want the effect of the true exposure $A_i$ (PM2.5) on the
+outcome count $Y_i$, but we never observe $A_i$. We only observe an error-prone version $Z_i$.
+
+\section{Data generating process}
+
+We simulated spatial data with $n = 2500$ areas on a $50 \times 50$ grid. For each area $i$,
+$i = 1, \dots, n$, we simulated four measured confounders $X_{i1}, \dots, X_{i4}$
+(two Normal, one right-skewed and one binary), a population size $N_i$, a spatial effect $\phi_i$, a
+continuous unobserved true exposure $A_i$, a continuous error-prone exposure $Z_i$, and a count
+outcome $Y_i$. The second argument of the Normal distribution is the standard deviation.
+\begin{align*}
+  X_1, X_4 &\sim \mathrm{Normal}(0, 1) \\
+  X_2 &= (G - 2) / \sqrt{2}, \qquad G \sim \mathrm{Gamma}(2, 1) \\
+  X_3 &\sim \mathrm{Bernoulli}(0.5) \\
+  \log N_i &\sim \mathrm{Normal}(6.5,\, 0.6) \\
+  A \mid X &\sim \mathrm{Normal}\left(10 - 0.75 X_1 + 0.75 X_2 - 0.75 X_3 + 0.75 X_4,\;
+    1.5\right) \\
+  Z \mid A &\sim \mathrm{Normal}\left(A,\; 1\right) \\
+  Y \mid A, X, \phi &\sim \mathrm{Poisson}(\mu) \\
+  \log \mu &= \log N_i - 3 + 0.30 (A - 10) - 0.05 (A - 10)^2 \\
+    &\qquad - 0.5 X_1 - 0.25 X_2 + 0.25 X_3 + 0.5 X_4 + \phi
+\end{align*}
+
+Here $\phi_i$ is the spatial effect of area $i$, described below. $N_i$ is rounded to
+a whole number. The observed data are $(Y, Z, X_1, X_2, X_3, X_4, N_i)$ and which
+areas are neighbours. The true exposure $A$ and the spatial effect $\phi$ are not observed.
+
+\subsection{The spatial effect $\phi$}
+
+$\phi_i$ captures unmeasured features of a location that affect its outcome rate. We use a
+conditional autoregressive (CAR) model, so that areas sharing an edge on the grid have similar
+values:
+\begin{equation*}
+  \phi \sim \mathrm{MVN}\left(0,\; (D - 0.9\, W)^{-1}\right)
+\end{equation*}
+
+Here $W_{ij} = 1$ if areas $i$ and $j$ are neighbours and 0 otherwise, $D$ is the diagonal
+matrix with the number of neighbours of each area, and 0.9 controls the strength of the spatial
+correlation. We then rescale $\phi$ to have mean 0 and standard deviation 0.3.
+
+\subsection{True causal effect}
+
+The causal parameter of interest is the contrast in the average outcome rate between exposure
+12 and exposure 8, $\theta(12) - \theta(8)$. We computed its true value by Monte Carlo, drawing
+$M = 100{,}000$ new areas:
+\begin{align*}
+  X_1, X_4 &\sim \mathrm{Normal}(0, 1) \\
+  X_2 &= (G - 2) / \sqrt{2}, \qquad G \sim \mathrm{Gamma}(2, 1) \\
+  X_3 &\sim \mathrm{Bernoulli}(0.5) \\
+  \phi &\sim \mathrm{Normal}(0,\, 0.3) \\
+  \eta_m &= -0.5 X_{m1} - 0.25 X_{m2} + 0.25 X_{m3} + 0.5 X_{m4} + \phi_m \\
+  \theta(a) &\approx \frac{1}{M} \sum_{m=1}^{M}
+    \exp\left(-3 + 0.30 (a - 10) - 0.05 (a - 10)^2 + \eta_m\right)
+\end{align*}
+
+The true effect is about 0.082, or 82 more events per 1000 people.
+
+\section{Model}
+
+The model has three parts.
+
+Outcome model:
+\begin{equation}
+  Y_i \sim \mathrm{Poisson}(\mu_i), \qquad
+  \log \mu_i = \log N_i + \beta_0 + \beta_{A1} (A_i - 10) + \beta_{A2} (A_i - 10)^2
+  + X_i^\top \beta_X + \phi_i
+\end{equation}
+
+with a conditional autoregressive (CAR) prior on the spatial effect, using the sparse
+form of Joseph (2016):
+\begin{equation}
+  \phi \sim N\!\left(0,\; \left[\tau (D - \alpha W)\right]^{-1}\right)
+\end{equation}
+
+Measurement model:
+\begin{equation}
+  Z_i \sim N(A_i,\; \sigma_Z^2)
+\end{equation}
+
+We keep this simple: the slope is fixed at 1 and there is no intercept, so $Z$ is the true
+exposure plus random noise.
+
+Exposure model:
+\begin{equation}
+  A_i \sim N(\gamma_0 + X_i^\top \gamma,\; \sigma_A^2)
+\end{equation}
+
+\section{Likelihood}
+
+Because $A_i$ is not observed, it is integrated out:
+\begin{equation}
+  L = \prod_{i=1}^{n} \int
+  \underbrace{f(Y_i \mid a, X_i, \phi_i, \beta)}_{\text{outcome}}\;
+  \underbrace{f(Z_i \mid a, \sigma_Z^2)}_{\text{measurement}}\;
+  \underbrace{f(a \mid X_i, \gamma, \sigma_A^2)}_{\text{exposure}} \; da
+\end{equation}
+
+In the MCMC, each $A_i$ is sampled along with the parameters.
+
+\section{Identifiable and non-identifiable parameters}
+
+The data only show the total variance of $Z$ given $X$:
+\begin{equation}
+  \mathrm{Var}(Z_i \mid X_i) = \sigma_A^2 + \sigma_Z^2
+\end{equation}
+
+They cannot say how much of it is true exposure and how much is error. So $\sigma_Z^2$
+is non-identifiable, and the exposure effects $\beta_{A1}$ and $\beta_{A2}$ depend on it.
+We have to give this information through the priors.
+
+\section{Priors}
+
+We fit the joint model twice. The two fits differ only in the priors on the non-identifiable
+parameters. $N^+$ is a normal distribution restricted to positive values, and IG is the inverse gamma
+distribution.
+
+\begin{center}
+\begin{tabular}{lllll}
+\toprule
+Parameter & Meaning & Non-informative & Informative & Truth \\
+\midrule
+$\sigma_Z$ & SD of the measurement error & IG$(0.01, 0.01)$ & $N^+(1, 0.15^2)$ & 1 \\
+$\beta_{A1}$ & linear effect of exposure & $N(0, 1)$ & $N(0.30, 0.1^2)$ & 0.30 \\
+$\beta_{A2}$ & quadratic effect of exposure & $N(0, 1)$ & $N(-0.05, 0.1^2)$ & $-0.05$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The other parameters get the same weak priors in every fit.
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Parameter & Meaning & Prior \\
+\midrule
+$\beta_0$ & outcome intercept & $N(0, 10^2)$ \\
+$\beta_X$ (four) & confounder effects on outcome & $N(0, 10^2)$ \\
+$\tau$ & spatial precision & Gamma$(0.01, 0.01)$ \\
+$\alpha$ & spatial correlation & Beta$(2, 1)$ \\
+$\gamma_0$ & exposure intercept & $N(0, 20^2)$ \\
+$\gamma$ (four) & confounder effects on exposure & $N(0, 10^2)$ \\
+$\sigma_A$ & SD of exposure given $X$ & IG$(0.01, 0.01)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Causal effect (g-computation)}
+
+For each posterior draw, set every area to exposure $a$ and average the predicted rate:
+\begin{equation}
+  \theta(a) = \sum_{i=1}^{n} w_i \exp\left(\beta_0 + \beta_{A1} (a - 10)
+  + \beta_{A2} (a - 10)^2 + X_i^\top \beta_X + \phi_i\right)
+\end{equation}
+
+where $(w_1, \dots, w_n) \sim \mathrm{Dirichlet}(1, \dots, 1)$ (Bayesian bootstrap). The
+effect of interest is
+\begin{equation}
+  \Delta = \theta(12) - \theta(8)
+\end{equation}
+
+Its true value is about 0.082, or 82 more events per 1000 people.
+
+\section{What we compare}
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Analysis & Exposure used \\
+\midrule
+Oracle & the true $A_i$ (only possible in a simulation) \\
+Naive & $Z_i$, treated as if it were $A_i$ \\
+Joint model, non-informative & $Z_i$, $A_i$ latent, wide priors on the non-identifiable parameters \\
+Joint model, informative & $Z_i$, $A_i$ latent, narrow priors centred on the truth \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\end{document}

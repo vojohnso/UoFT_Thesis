@@ -1,5 +1,8 @@
-Simulation/output/
-Simulation/cluster_upload/
+# results and compiled models
+Simulation/simple/output/
+*.rds
+Simulation/archive/output/
+Simulation/archive/cluster_upload/
 
 # macOS / R / LaTeX clutter
 .DS_Store
@@ -15,4 +18,4 @@ Rplots.pdf
 *.synctex.gz
 
 # archived old models/scripts (kept on disk, not tracked)
-Simulation/stan/archive/
+Simulation/archive/stan/archive/

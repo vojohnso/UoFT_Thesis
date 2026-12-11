@@ -1,5 +1,6 @@
 # Tables for the thesis update from run_study.R output. Usage (from Simulation/): Rscript
 # stan/scripts/summarise_study.R [out_root=output/stan/study]
+
 args <- commandArgs(trailingOnly = TRUE)
 root <- if (length(args)) args[1] else "output/stan/study"
 for (study in c("linear", "spline")) {

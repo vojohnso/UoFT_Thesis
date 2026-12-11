@@ -1,11 +1,13 @@
-// Outcome model with the exposure observed (A for the oracle fit, Z for the naive fit) and a 
+
+// change this to be the oracle method (true A) 
+}// Outcome model with the exposure observed (A for the oracle fit, Z for the naive fit) and a 
 // CAR spatial effect phi on the outcome
 // (sparse form, Joseph 2016); spline in the exposure
 // Same CAR prior as gcomp_latent_exposure_D_reduced_sparse.stan
 
 functions {
   // log density of phi ~ CAR(precision tau * (D - alpha * W)), up to a constant (the sum
-  // of log D is dropped)
+                                                                                  // of log D is dropped)
   real sparse_car_lpdf(vector phi, real tau, real alpha, array[,] int W_sparse,
                        vector D_sparse, vector lambda, int n, int W_n) {
     row_vector[n] phit_D = (phi .* D_sparse)';
@@ -33,7 +35,7 @@ data {
   matrix[N, K] B;                // spline basis at each area's exposure
   matrix[G, K] Bg;               // spline basis at the grid values
   matrix[N, N] W;                // adjacency matrix
-}
+  }
 
 transformed data {
   vector[N] log_pop = log(pop);
@@ -71,7 +73,7 @@ model {
   beta_X ~ normal(0, 10);
   sigma_phi ~ cauchy(0, 1);
   rho ~ beta(2, 1);
-
+  
   phi ~ sparse_car(inv_square(sigma_phi), rho, W_sparse, D_sparse, lambda, N, W_n);
   Y ~ poisson_log(log_pop + beta0 + B * beta_A + X * beta_X + phi);
 }
@@ -91,3 +93,19 @@ generated quantities {
     }
   }
 }
+
+
+// The parameters accepted by the model. Our model
+// accepts two parameters 'mu' and 'sigma'.
+parameters {
+  real mu;
+  real<lower=0> sigma;
+}
+
+// The model to be estimated. We model the output
+// 'y' to be normally distributed with mean 'mu'
+// and standard deviation 'sigma'.
+model {
+  y ~ normal(mu, sigma);
+}
+

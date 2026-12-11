@@ -15,7 +15,7 @@ source("stan/R/prep_data.R")
 source("stan/R/compile_model.R")
 source("stan/R/diagnostics.R")
 
-# ---- Settings ----------------------------------------------------------------------------
+# Settings 
 
 args <- commandArgs(trailingOnly = TRUE)
 study <- match.arg(args[1], c("linear", "spline"))
@@ -41,8 +41,7 @@ seeds <- sample.int(.Machine$integer.max, 100)
 reliability_ranges <- list(informative = c(0.6, 0.8), wide = c(0.4, 0.95), vague = c(0.05, 1),
                            "wrong low" = c(0.3, 0.55), "wrong high" = c(0.85, 1))
 # slope prior ranges (Uniform): "fixed" is a tiny interval around the true slope of 1
-slope_ranges <- list(fixed = c(0.999, 1.001), "0.8 to 1.2" = c(0.8, 1.2),
-                     "0.6 to 1.4" = c(0.6, 1.4))
+slope_ranges <- list(fixed = c(0.999, 1.001))
 # true exposure-response curves the data are generated from
 truth_forms <- if (study == "linear") "linear" else c("linear", "quadratic")
 
@@ -52,7 +51,7 @@ joint_model <- compile_model(
   else "gcomp_latent_exposure_D_reliab_spline_zscale"
 )
 
-# ---- Helpers -----------------------------------------------------------------------------
+# Helpers 
 
 # natural cubic spline basis, the R copy of ns_basis() in the spline Stan model
 # x: exposure values, knots: knot locations. Returns length(x) rows and length(knots) - 1 columns
@@ -193,7 +192,6 @@ for (truth_form in truth_forms) for (rep_id in first_rep:last_rep) {
       joint_data$beta_Z1_lo <- slope_ranges[[slope_name]][1]
       joint_data$beta_Z1_hi <- slope_ranges[[slope_name]][2]
       gq <- gqs(joint_model, data = joint_data, draws = as.matrix(fit), seed = seed)
-      # as.matrix keeps the chain order
       theta_draws <- array(as.matrix(gq, pars = "theta"), dim = dim(extract_theta(fit)))
       record_result(fit, theta_draws, rel_name, slope_name)
     }

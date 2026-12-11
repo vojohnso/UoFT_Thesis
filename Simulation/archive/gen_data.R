@@ -311,7 +311,7 @@ true_erf <- function(a.vals, data) {
 # rho_A and phi_sd_outcome as data.generate),
 # the expected count is multiplied by mean_i exp(Var(phi_i) / 2), since E[exp(phi_i)] =
 # exp(Var(phi_i) / 2).
-true_erf_pop <- function(a.vals, out_form, n_mc = 2e6, seed = 5155,
+true_erf_pop <- function(a.vals, out_form, n_mc = 10000, seed = 5155,
                          spatial_in = "exposure", n_areas = 400, rho_A = 0.9,
                          phi_sd_outcome = 0.3) {
   # restore the caller's random stream afterwards, so the fixed truth seed does not reset
