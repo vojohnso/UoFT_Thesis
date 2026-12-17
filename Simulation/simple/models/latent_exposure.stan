@@ -1,6 +1,8 @@
 // Joint model: the true exposure A is not observed, only Z
 //   exposure model:     A ~ N(gamma0 + X gamma, sigma_A^2)
 //   measurement model:  Z ~ N(A, sigma_Z^2)      (slope 1, no intercept)
+// The one sensitivity parameter is the reliability ratio
+//   lambda = sigma_A^2 / (sigma_A^2 + sigma_Z^2)
 
 functions {
   // sparse CAR prior from Joseph (2016), Exact sparse CAR models in Stan
@@ -33,23 +35,16 @@ data {
   matrix[n, 4] X;                  // the four confounders
   vector[n] Z;                     // error-prone exposure
 
-  // priors for the non-identifiable parameters
-  // 1: non-informative, sigma_Z ~ inverse gamma(0.01, 0.01)
-  // 0: informative, sigma_Z ~ N(sigma_Z_mean, sigma_Z_sd^2), positive
-  int<lower=0, upper=1> sigma_Z_noninformative;
-  real sigma_Z_mean;
-  real<lower=0> sigma_Z_sd;
-  real beta_A1_mean;               // beta_A1 ~ N(beta_A1_mean, beta_A1_sd^2)
-  real<lower=0> beta_A1_sd;
-  real beta_A2_mean;               // beta_A2 ~ N(beta_A2_mean, beta_A2_sd^2)
-  real<lower=0> beta_A2_sd;
+  // sensitivity parameter: lambda ~ Uniform(lambda_lower, lambda_upper)
+  real<lower=0, upper=1> lambda_lower;
+  real<lower=0, upper=1> lambda_upper;
 }
 
 transformed data {
   int W_n = to_int(sum(W) / 2);    // number of neighbouring pairs
   array[W_n, 2] int W_sparse;      // the neighbouring pairs
   vector[n] D_sparse;              // number of neighbours of each area
-  vector[n] lambda;                // eigenvalues of D^-1/2 * W * D^-1/2
+  vector[n] eig;                   // eigenvalues of D^-1/2 * W * D^-1/2
   {
     int counter = 1;
     for (i in 1:(n - 1)) {
@@ -66,7 +61,7 @@ transformed data {
   {
     vector[n] invsqrtD;
     for (i in 1:n) invsqrtD[i] = 1 / sqrt(D_sparse[i]);
-    lambda = eigenvalues_sym(quad_form(W, diag_matrix(invsqrtD)));
+    eig = eigenvalues_sym(quad_form(W, diag_matrix(invsqrtD)));
   }
 }
 
@@ -76,64 +71,57 @@ parameters {
   real beta_A1;
   real beta_A2;
   vector[4] beta_X;                // confounder effects on the outcome
-  vector[n] phi;
+  vector[n] eta;                   // log expected count of each area
   real<lower=0> tau;               // precision of the spatial effect
   real<lower=0, upper=1> alpha;    // strength of spatial correlation
 
-  // measurement model (non-identifiable)
-  real<lower=0> sigma_Z;
+  // reliability ratio (the bounds give it its uniform prior)
+  real<lower=lambda_lower, upper=lambda_upper> lambda;
 
   // exposure model
   real gamma0;
   vector[4] gamma;                 // confounder effects on the exposure
-  // SD of Z given X (the data identify this). It cannot be smaller than sigma_Z
-  real<lower=sigma_Z> sd_total;
+  real<lower=0> s;                 // SD of Z given X (the data identify this)
 
   vector[n] A_std;                 // standardised latent exposure
 }
 
 transformed parameters {
-  // spread of the true exposure: what is left after removing the error
-  real sigma_A = sqrt(square(sd_total) - square(sigma_Z));
+  // lambda splits the variance of Z given X into exposure and error
+  real sigma_A = sqrt(lambda) * s;
+  real sigma_Z = sqrt(1 - lambda) * s;
   vector[n] A;                     // the latent true exposure
   {
     vector[n] mean_A = gamma0 + X * gamma;
-    real share = square(sigma_A) / square(sd_total);
-    A = mean_A + share * (Z - mean_A) + sqrt(share) * sigma_Z * A_std;
+    A = mean_A + lambda * (Z - mean_A) + sqrt(lambda) * sigma_Z * A_std;
   }
+  // the spatial effect is what is left of eta after the regression part
+  vector[n] phi = eta - (log_Ni + beta0 + beta_A1 * (A - 10) + beta_A2 * square(A - 10)
+                         + X * beta_X);
 }
 
 model {
   // priors
   beta0 ~ normal(0, 10);
-  beta_A1 ~ normal(beta_A1_mean, beta_A1_sd);
-  beta_A2 ~ normal(beta_A2_mean, beta_A2_sd);
+  beta_A1 ~ normal(0, 1);
+  beta_A2 ~ normal(0, 1);
   beta_X ~ normal(0, 10);
   tau ~ gamma(0.01, 0.01);
   alpha ~ beta(2, 1);
-  gamma0 ~ normal(0, 20);
+  gamma0 ~ normal(0, 10);
   gamma ~ normal(0, 10);
 
   // spatial effect: sparse CAR prior
-  phi ~ sparse_car(tau, alpha, W_sparse, D_sparse, lambda, n, W_n);
+  phi ~ sparse_car(tau, alpha, W_sparse, D_sparse, eig, n, W_n);
 
-  // priors on the two SDs
-  if (sigma_Z_noninformative == 1) {
-    sigma_Z ~ inv_gamma(0.01, 0.01);
-  } else {
-    sigma_Z ~ normal(sigma_Z_mean, sigma_Z_sd);
-  }
-  sigma_A ~ inv_gamma(0.01, 0.01);
-  // adjustment needed because we sample sd_total instead of sigma_A
-  target += log(sd_total) - log(sigma_A);
+  s ~ normal(0, 5);                // positive, since s > 0
 
   // exposure and measurement models
-  Z ~ normal(gamma0 + X * gamma, sd_total);
+  Z ~ normal(gamma0 + X * gamma, s);
   A_std ~ std_normal();
 
   // outcome model
-  Y ~ poisson_log(log_Ni + beta0 + beta_A1 * (A - 10) + beta_A2 * square(A - 10)
-                  + X * beta_X + phi);
+  Y ~ poisson_log(eta);
 }
 
 // g-computation: the dose-response curve

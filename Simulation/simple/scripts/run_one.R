@@ -34,7 +34,8 @@ mysim <- function(name,                    # output model label
                   spatial_sd = 0.3,        # SD of the spatial effect
                   pop_logmean = 8.5,       # log population: mean
                   pop_logsd = 1.2,         # log population: SD
-                  n_iter = 4000,           # MCMC iterations per chain (half is warmup)
+                  n_iter = 8000,           # MCMC iterations per chain, including warmup
+                  n_warmup = 2000,         # warmup (burn-in) iterations
                   n_mc = 100000) {         # Monte Carlo sample size for the truth
 
   # the true exposure effect on the log rate, centred at 10
@@ -50,7 +51,7 @@ mysim <- function(name,                    # output model label
     stop("out_form must be 'quadratic' or 'linear'")
   }
 
-  # how the confounders affect the exposure and the outcome
+  # effects of the four confounders on the exposure and on the log rate
   gamma_X <- c(-0.75, 0.75, -0.75, 0.75)
   beta_X <- c(-0.5, -0.25, 0.25, 0.5)
 
@@ -69,13 +70,13 @@ mysim <- function(name,                    # output model label
   at_8 <- which(a_grid == 8)
   at_12 <- which(a_grid == 12)
 
-  # true average rate if everyone had exposure a, computed by Monte Carlo:
+  # true average rate if everyone had exposure a, computed by Monte Carlo
   # draw a large new population and average over it
   mytrue <- function(a_values) {
     X_sim <- draw_confounders(n_mc)
     phi_sim <- rnorm(n_mc, 0, spatial_sd)
-
     result <- numeric(length(a_values))
+    
     for (k in seq_along(a_values)) {
       # set every area to this exposure
       log_rate <- -3 + exposure_effect(a_values[k]) + as.vector(X_sim %*% beta_X) + phi_sim
@@ -95,6 +96,8 @@ mysim <- function(name,                    # output model label
   latent_model <- stan_model("models/latent_exposure.stan")
   dir.create("output", showWarnings = FALSE)
 
+  
+  # g-computation method
   # One iteration per simulated dataset
   for (i in from:to) {
     set.seed(1006092577 + i)
@@ -132,44 +135,33 @@ mysim <- function(name,                    # output model label
     )
 
     fit <- function(model, data, init) {
-      sampling(model, data = data, chains = 4, cores = 4, iter = n_iter, seed = 1989 + i,
+      sampling(model, data = data, chains = 1, cores = 4, iter = n_iter, warmup = n_warmup,
+               seed = 1989 + i,
                init = function() init, refresh = 0)
     }
-
+    
+    # initialize starting values
     start <- list(beta0 = -3, beta_A1 = 0, beta_A2 = 0, beta_X = rep(0, 4),
-                  phi = rep(0, n_areas), tau = 1, alpha = 0.5)
-
-    cat("Fitting oracle\n")
+                  eta = log(Y + 0.5), tau = 1, alpha = 0.5,
+                  lambda = 0.7, s = sqrt(sigma_Z^2 + 1.5^2),
+                  gamma0 = 10, gamma = rep(0, 4), A_std = rep(0, n_areas))
     fit_oracle <- fit(oracle_model, c(stan_data, list(A = A)), start)
-
+    print(fit_oracle, pars = c("beta0", "beta_A1", "beta_A2", "beta_X"))
     cat("Fitting naive\n")
     fit_naive <- fit(naive_model, c(stan_data, list(Z = Z)), start)
+    print(fit_naive, pars = c("beta0", "beta_A1", "beta_A2", "beta_X"))
 
-    # the two joint models differ only in the priors on the non-identifiable parameters
-    prior_noninformative <- list(
-      sigma_Z_noninformative = 1,
-      sigma_Z_mean = 0, sigma_Z_sd = 5,    # not used when non-informative
-      beta_A1_mean = 0, beta_A1_sd = 5,
-      beta_A2_mean = 0, beta_A2_sd = 5
-    )
-    # informative priors are centred on the truth with small variance
-    prior_informative <- list(
-      sigma_Z_noninformative = 0,
-      sigma_Z_mean = sigma_Z, sigma_Z_sd = 0.15,
-      beta_A1_mean = beta_A1, beta_A1_sd = 0.1,
-      beta_A2_mean = beta_A2, beta_A2_sd = 0.1
-    )
-
-    start_joint <- c(start, list(sigma_Z = sigma_Z, gamma0 = 10, gamma = rep(0, 4),
-                                 sd_total = sqrt(sigma_Z^2 + 1.5^2),
-                                 A_std = rep(0, n_areas)))
+    # the two joint models differ only in the uniform prior on the reliability ratio
+    # (the true value is 1.5^2 / (1.5^2 + sigma_Z^2), which is 0.69 when sigma_Z = 1)
+    prior_noninformative <- list(lambda_lower = 0, lambda_upper = 1)
+    prior_informative <- list(lambda_lower = 0.6, lambda_upper = 0.8)
 
     cat("Fitting joint model, non-informative prior\n")
     fit_noninf <- fit(latent_model, c(stan_data, list(Z = Z), prior_noninformative),
-                      start_joint)
+                      start)
 
     cat("Fitting joint model, informative prior\n")
-    fit_inf <- fit(latent_model, c(stan_data, list(Z = Z), prior_informative), start_joint)
+    fit_inf <- fit(latent_model, c(stan_data, list(Z = Z), prior_informative), start)
 
     fits <- list(
       "oracle" = fit_oracle,
@@ -183,15 +175,10 @@ mysim <- function(name,                    # output model label
     curves <- NULL
     for (model_name in names(fits)) {
       this_fit <- fits[[model_name]]
-
-      # g-computation is done in Stan: one row per posterior draw, one column per
-      # exposure. Shown per 1000 people
-      curve <- 1000 * rstan::extract(this_fit, "theta")$theta
+      curve <- 1000 * rstan::extract(this_fit, "theta")$theta # events per 1000
       effect <- curve[, at_12] - curve[, at_8]
       main <- c("beta0", "beta_A1", "beta_A2", "tau", "alpha")
-
-      # median and 95% interval
-      probs <- c(0.5, 0.025, 0.975)
+      probs <- c(0.5, 0.025, 0.975) # save potential outcomes at 25%, median and 75% quantiles
       effect_q <- quantile(effect, probs, names = FALSE)
       curve_q <- apply(curve, 2, quantile, probs)
 
@@ -221,9 +208,10 @@ mysim <- function(name,                    # output model label
 
     for (model_name in c("joint, non-informative", "joint, informative")) {
       cat("\n", model_name, "\n", sep = "")
-      cat("truth: sigma_Z", sigma_Z, " beta_A1", beta_A1, " beta_A2", beta_A2,
+      cat("truth: lambda", round(1.5^2 / (1.5^2 + sigma_Z^2), 3), " sigma_Z", sigma_Z, 
+          " beta_A1", beta_A1, " beta_A2", beta_A2,
           " sigma_A 1.5\n")
-      pars <- c("sigma_Z", "beta_A1", "beta_A2", "sigma_A")
+      pars <- c("lambda", "sigma_Z", "beta_A1", "beta_A2", "sigma_A")
       tab <- summary(fits[[model_name]], pars = pars)$summary
       print(tab[, c("50%", "2.5%", "97.5%", "n_eff", "Rhat")], digits = 3)
     }

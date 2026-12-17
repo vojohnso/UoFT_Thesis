@@ -1,0 +1,201 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\title{Holiday plan}
+\author{}
+\date{December 14, 2026 to January 10, 2027}
+\begin{document}
+\maketitle
+
+\section*{Focus}
+The thesis is about measurement error. The outcome model only needs to be well specified.
+The quadratic case is correctly specified and harder than a linear one, so there is no linear case.
+
+\section*{Where things stand}
+Rates are per 1000 people. The contrast is the rate at the 75th percentile of the true exposure
+minus the rate at the 25th (true value 60.2). The true $\lambda$ is 0.69.
+\begin{center}
+\begin{tabular}{llrrrr}
+\toprule
+Areas & Quantity & Oracle & Naive & $U(0,1)$ & $U(0.6,0.8)$ \\
+\midrule
+2500 (1 dataset) & contrast & 58.5 & 42.1 & 59.8 & 59.7 \\
+400 (8 datasets) & contrast & 60.1 & 44.6 & 61.2 & 61.0 \\
+400 (8 datasets) & interval width & 12.4 & 12.1 & 16.3 & 15.8 \\
+100 (8 datasets) & contrast & 59.3 & 42.7 & 60.0 & 59.1 \\
+100 (8 datasets) & interval width & 23.5 & 23.3 & 35.6 & 30.8 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+\item The two priors only start to differ at around 100 areas.
+\item At 400 areas the wrong priors move the contrast to 63.9 with $U(0.45,0.65)$ and 57.5 with
+$U(0.75,0.95)$.
+\item At 100 areas only 3 of the 8 fits with $U(0,1)$ passed the convergence checks.
+\end{itemize}
+
+\section*{Slope and intercept: done, first results}
+\[ Z = \beta_0 + \beta_1 A + \text{error} \]
+This gives three parameters that need priors: $\beta_0$, $\beta_1$ and $\lambda$. The data cannot
+learn $\beta_0$ or $\beta_1$, so their priors feed straight into the dose-response curve at any
+sample size. $\gamma_0$, $\gamma$ and $s$ are sampled directly with the same weak priors as before,
+and $\sigma_A$ and $\sigma_Z$ are worked out from $s$, $\lambda$ and $\beta_1$. Code is in \texttt{Simulation/mysim/scripts/}
+(\texttt{mysim\_slope.R}), with the write-up in \texttt{slope\_report.pdf}.
+
+The priors have the same spread and differ only in the centre, either on no bias
+($\beta_0 = 0$, $\beta_1 = 1$) or on the truth ($\beta_0 = 1$, $\beta_1 = 0.8$). Tight is a standard
+deviation of 0.25 and 0.05, wide is 0.5 and 0.1. Eight datasets with 400 areas, rates per 1000:
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Fit & Rate at 25th (40) & Rate at 75th (100) & Contrast (60) \\
+\midrule
+Oracle & 40 & 100 & 60 \\
+Naive & 63 & 111 & 48 \\
+Tight, truth & 39 & 100 & 59 \\
+Tight, no bias & 56 & 121 & 66 \\
+Wide, truth & 39 & 98 & 55 \\
+Wide, no bias & 55 & 116 & 62 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}
+\item Centred on the truth the curve is recovered. Centred on no bias it is shifted, and the rates
+can be as far off as the naive ones.
+\item The interval width is set by the prior spread and not by the number of areas. The wide
+priors give rate intervals around 90 to 100 wide.
+\item The contrast hides most of the shift, so report the rates and the full curve too.
+\item Fits are slower. At 400 areas the median joint fit took 3 to 5 minutes in the latest run,
+and an earlier version took 9 to 15 minutes at 2500 areas. Five of eight wide fits centred on the
+truth had a few divergences, and one failed the rule of at most 5.
+\end{itemize}
+
+\section*{Scenario table}
+We start from a base case and change one lever at a time. The levers are the number of areas,
+the reliability, the effect size and the confounding strength.
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Lever & Base & Alternatives \\
+\midrule
+Number of areas & 400 & 2500 \\
+Reliability $\lambda$ & 0.69 & 0.5, 0.9 \\
+Effect size $(\beta_{A_1}, \beta_{A_2})$ & $(0.30, -0.05)$ & a weaker curve, $(0.15, -0.025)$ \\
+Confounding (scale on $\gamma_X$ and $\beta_X$) & weak ($\times 1$) & strong ($\times 2$) \\
+\bottomrule
+\end{tabular}
+\end{center}
+Every scenario is run for both versions of the model, $\lambda$ only (the December 11 design,
+$\beta_0 = 0$ and $\beta_1 = 1$) and the slope and intercept ($\beta_0 = 1$, $\beta_1 = 0.8$).
+Each row is one job group on the cluster. A job runs a block of datasets for one row, and the
+script skips datasets already saved.
+
+Priors in every scenario:
+\begin{itemize}
+\item $\lambda$ only: non-informative $U(0,1)$, informative the true value $\pm 0.1$ (capped at 1),
+and two wrong priors shifted down and up by about 0.2.
+\item Slope and intercept: $\beta_0$ and $\beta_1$ normal with tight (0.25 and 0.05) or wide
+(0.5 and 0.1) spread, centred on no bias or on the truth. $\lambda$ is $U(0,1)$ with the no-bias
+centre and the true value $\pm 0.1$ with the truth centre.
+\end{itemize}
+
+\small
+\begin{center}
+\begin{tabular}{rlrrrr}
+\toprule
+ID & Change from base & Areas & $\lambda$ & Datasets & Core-h \\
+\midrule
+S1 & base & 400 & 0.69 & 1000 / 500 & 52 / 58 \\
+S2 & many areas, tight priors only in the slope model & 2500 & 0.69 & 500 / 100 & 70 / 45 \\
+S3 & low reliability & 400 & 0.5 & 1000 / 500 & 50 / 58 \\
+S4 & high reliability & 400 & 0.9 & 1000 / 500 & 40 / 58 \\
+S5 & weaker effect & 400 & 0.69 & 1000 / 500 & 52 / 58 \\
+S6 & strong confounding & 400 & 0.69 & 1000 / 500 & 52 / 58 \\
+\midrule
+\multicolumn{6}{l}{\textit{Coverage: the true values are drawn from the prior in each dataset}} \\
+C1 & slope model, tight priors & 400 & drawn & 200 & 5 \\
+C2 & slope model, wide priors & 400 & drawn & 200 & 7 \\
+C3 & $\lambda$ only, informative prior & 400 & drawn & 200 & 3 \\
+\midrule
+\multicolumn{6}{l}{Total, about 670 core-hours} \\
+\bottomrule
+\end{tabular}
+\end{center}
+\normalsize
+In the first block of the table the two numbers are the $\lambda$-only and the slope version.
+
+\begin{itemize}
+\item The core-hours are rough. They come from the fit times so far: 0.7 to 1 minute per
+$\lambda$-only fit at 400 areas, 3 minutes at 2500, and 10 to 15 minutes per slope fit at 2500.
+The latest slope fits at 400 areas took 3 to 5 minutes (partly a busy computer), so the slope
+numbers in the table are probably low by up to a factor of two. A small cluster test will replace
+them.
+\item On 100 cores the whole table is about a day of waiting plus queueing.
+\item Run after the break if there is time: the spline outcome model on the base case, and
+Berkson error.
+\item If core-hours need cutting, drop S5 and S3 first.
+\item In \texttt{scenarios.csv}, S1 to S6 are A1 to A6 ($\lambda$ only) and B1 to B6 (slope and
+intercept). The coverage runs are not built yet.
+\end{itemize}
+
+\section*{Outcome model}
+Try a spline for the exposure curve in Stan. It keeps the latent exposure, the spatial effect and
+$\lambda$ as they are. The older spline code in the archive is a starting point. A first test on two
+datasets with 400 areas gave estimates like the quadratic model, with wider intervals, but each joint
+fit took about 20 minutes (against 1) and had many divergences. We will run it as a small scenario
+only, and report the divergences.
+
+BART would also pick up non-linear confounder effects and interactions, but it cannot be fit in
+Stan alone. It is left for after the break, if needed. Josey et al.\ already use BART with an
+error-prone PM2.5 exposure and can be the reference.
+
+\section*{Schedule}
+\subsection*{Week 1 (Dec 14 to 20)}
+\begin{itemize}
+\item Done: slope and intercept added, run at 2500 and 400 areas, figure and write-up made.
+\item Done: \texttt{adapt\_delta} 0.9 is now the default for the slope model (it cut the
+divergences from 8 to 1 on two test datasets, and 0.95 did no better). A fit counts as converged
+with at most 5 divergences, and results are reported for all fits.
+\item Done: the slope model samples $\gamma_0$ and $\gamma$ directly, and \texttt{slope\_n400} is
+rerun with it.
+\item Send the supervisor the slope results and the questions below.
+\item Look for published validation studies to set the spread of the $\beta_0$ and $\beta_1$ priors.
+\item Commit the code to GitHub.
+\end{itemize}
+
+\subsection*{Week 2 (Dec 21 to 27)}
+\begin{itemize}
+\item Spline outcome model, tested with the true exposure first and then the latent one.
+\item Coverage run for the slope model: 100 or more datasets with the true $\beta_0$, $\beta_1$ and
+$\lambda$ drawn from the prior each time, at 400 areas.
+\item Cluster job scripts and one small test job.
+\item Done: \texttt{scenarios.csv} cut to the new table. The set up document is updated.
+\end{itemize}
+
+\subsection*{Week 3 (Dec 28 to Jan 3)}
+\begin{itemize}
+\item Cluster test of three scenarios (A1, B1, A2) to replace the guessed times.
+\item Submit the full scenario table.
+\item Rerun failed or unconverged fits.
+\end{itemize}
+
+\subsection*{Week 4 (Jan 4 to 10)}
+\begin{itemize}
+\item Bias, coverage and interval width for each scenario.
+\item Figures for the dose-response curves and interval width against number of areas.
+\item Draft the simulation results section.
+\end{itemize}
+
+\section*{After the break}
+Berkson and other error types, BART if needed, the real data application and its heatmap, and
+stress tests where the model is wrong.
+
+\section*{Questions for the supervisor}
+\begin{itemize}
+\item Is it fine to keep the slope and intercept? The direction on December 11 was $\lambda$ only.
+\item How tight should the $\beta_0$ and $\beta_1$ priors be? Should we show several spreads
+and what each buys, rather than defend one?
+\end{itemize}
+
+\end{document}

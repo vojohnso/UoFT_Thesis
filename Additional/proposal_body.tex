@@ -1,0 +1,574 @@
+% \pagestyle{fancy}
+% \fancyhf{}
+% \fancyhead[LE]{\nouppercase{\rightmark\hfill\leftmark}}
+% \fancyhead[RO]{\nouppercase{\leftmark\hfill\rightmark}}
+\pagenumbering{arabic}
+\setcounter{page}{1}
+% \fancyfoot[C]{\thepage}
+\setlength{\abovedisplayskip}{3pt}
+\setlength{\belowdisplayskip}{3pt}
+\section{Introduction}
+
+Air pollution remains a leading environmental risk factor for public health globally, contributing to morbidity and mortality in millions of people each year \citep{WHO_AirPollution_2026}. In Canada, climate change is increasing the frequency and intensity of extreme environmental events, with recent wildfire seasons producing unprecedented levels of smoke-related PM$_{2.5}$ exposure across large geographic regions \citep{wang2024severe, jain2024drivers}. These exposures have been linked to a wide range of adverse health outcomes, including mortality and cardiorespiratory disease, and are expected to play an increasingly important role in population health as wildfire activity intensifies \citep{matz2020health}. Large-scale environmental studies investigating the health effects of PM$_{2.5}$ increasingly rely on model-based exposure estimates rather than dense networks of ground monitoring stations. Satellite data and machine learning models are commonly used to generate high-resolution exposure surfaces that estimate pollutant concentrations over large geographic areas \citep{paul2022canossem}. In Canada, nationally harmonized exposure infrastructure (e.g., CANUE \citep{brook2018canadian}) and widely used retrospective smoke PM$_{2.5}$ surfaces (e.g., CanOSSEM \citep{paul2022canossem}) substantially lower barriers to population-level studies by providing analysis-ready exposures linked to health records at residential postal codes. These resources have substantially expanded the scale and scope of environmental health studies.
+
+Despite these advances, the use of model-based exposure products introduces several important challenges and limitations. Error-prone exposure occurs when the exposure assigned at an areal level may not match individual-level exposure \citep{gryparis2009measurement}. The effects of error-prone exposure on health effect estimates have been well studied and documented \citep{richmond2020influence, wei2022impact}. For example, simulation studies of modeled air pollution exposures have shown that measurement error can lead to significant bias in estimated health effects. A study by Samoli et al. \citep{samoli2020impact} reported bias ranging from -20\% to +20\% on mortality depending on the exposure model and study design. Consequently, the exposure variable used in statistical analyses may differ from the true environmental exposure relevant to disease risk.
+
+Two major sources of exposure measurement error arise in air pollution studies. First, modelled surfaces are trained and validated against monitoring networks that are spatially sparse and non-randomly placed which yields systematically larger prediction errors in rural areas. When these error patterns correlate with population composition, the resulting exposure error is not “random noise” but can be differential with respect to key covariates. Secondly, even when ambient pollutant concentrations are accurately estimated at residential locations, these values may differ from the personal exposure experienced by individuals. Personal exposure depends on time–activity patterns, housing characteristics, occupational environments, and other behavioral factors that influence the relationship between ambient pollution levels and individual inhalation exposure. Research has shown that ambient-based exposure may not be uniform across populations with meaningful variation present through socio-economic status \citep{evangelopoulos2026exposure}. Individuals residing within the same geographic area may experience heterogeneous exposure levels due to local environmental conditions and differences in behavior or housing. As a result, the exposure variable used in health models may systematically differ from the true environmental exposure relevant to disease risk. Treating assigned ambient exposures as fixed, error-free covariates may introduce bias and discrepancies and obscure important exposure-response relationships across populations.
+
+Given the increasing reliance on modelled environmental exposure products in population health research, there is a need for statistical methods that explicitly account for measurement error and spatial misalignment in exposure data while supporting valid causal inference. This thesis aims to contribute to this area by developing a Bayesian framework for causal inference with error-prone environmental exposures, motivated by wildfire smoke PM$_{2.5}$ exposure assigned at the postal-code level and applied to individual-level mental health outcomes.
+
+
+\section{Literature review}
+
+% Existing approaches for error-prone exposure in environmental health, SIMX
+Early methodological work has demonstrated that measurement error in air pollution exposure estimates can substantially influence estimated health effects. Exposure estimates derived from prediction models can contain complex mixtures of different forms of measurement error that are attributed to either instrument noise or aggregation error. This can affect bias and uncertainty in health effect estimates in different ways, highlighting the importance of explicitly modelling exposure uncertainty \citep{szpiro2011measurement}. Subsequent work has further examined how prediction errors in modeled exposure surfaces arise from the spatial distribution of monitoring networks and the statistical models used to generate exposure predictions \citep{samoli2020impact, girguis2020exposure}. These studies demonstrate that exposure prediction errors may be spatially structured and may vary systematically across geographic regions depending on factors such as monitor density, meteorology, and land use characteristics. In spatial settings, additional complications arise because exposures are spatially autocorrelated and are often misaligned with administrative health geographies (e.g., gridded exposures assigned to postal codes), leading to spatially structured error components.
+
+A variety of statistical methods have been proposed to address exposure measurement error in epidemiologic studies. Classical approaches include regression calibration \citep{bateson2010regression} and simulation–extrapolation \citep{alexeeff2016spatial}, which attempt to correct bias introduced by measurement error either using auxiliary data or simulated error structures. Bayesian hierarchical measurement error models have also been developed to treat the true exposure as a latent variable and jointly model the exposure and outcome processes, allowing uncertainty in exposure predictions to propagate into health effect estimation \citep{lee2025scalable, comess2024bayesian}.
+
+% Existing approaches for error-prone exposure in spatial causal inference
+
+More recently, causal inference methods have been increasingly adopted in environmental epidemiology to estimate the health effects of air pollution exposures. Exposure assignment in observational studies is not randomized and therefore individuals exposed to different pollution levels may differ systematically in socioeconomic characteristics, baseline health status, and subject to confounding. Methods based on the potential outcomes framework, such as g-computation \citep{gcomputation}, provide a principled approach for estimating causal exposure–response relationships in observational settings. These approaches have been applied in large air pollution cohort studies to estimate the health effects of long-term PM$_{2.5}$ exposure while accounting for confounding and exposure uncertainty \citep{keil2021bayesian}.
+
+Wu et al. \citep{wu2019causal} propose a causal framework implementing regression calibration through validated data with generalized propensity score to adjust for both causal confounding and error-prone exposure. Their method treats the true exposure as an unobserved quantity and uses auxiliary exposure models to correct bias induced by measurement error in predicted pollution levels. Further work has shown
+that the misclassification of treatment assignment can propagate measurement error in both the treatment and outcome model, with methods such as likelihood-based adjustment through validation data being able to adjust for this misclassification \citep{braun2017propensity}. Schwartz et al \citep{schwartz2025crc} extends this further by introducing a space-time varying regression calibration framework applied to continuous exposure-response curves. \citet{josey2023epe_erf} introduces a fully Bayesian approach that treats the true exposure as a latent variable and integrates exposure modeling directly into the causal inference procedure. This links the observed predictions to the latent exposure and accounts for uncertainty that is induced when correcting for error-prone exposure.
+
+Additional complexity found in environmental causal inference is through confounding in spatial settings. Papadogeorgou et al. \citep{papadogeorgou2019adjusting} develop distance-adjusted propensity score matching to mitigate unmeasured spatial confounding by incorporating geographic proximity into the matching process, while Papadogeorgou and Dominici \citep{papadogeorgou2020causal} propose a Bayesian framework for estimating causal exposure–response functions with local confounding adjustment, allowing the set and influence of confounders to vary across the exposure range and adjust for spatial confounding. Together, these approaches highlight that, beyond measurement error, environmental causal inference must also contend with spatial structure and complex confounding mechanisms, motivating the need for flexible frameworks that can jointly address these challenges.
+
+Despite this progress, several methodological gaps remain.
+\begin{itemize}
+    \item \textbf{Sensitivity to the exposure error model is rarely assessed when validation data are limited.}
+Many error-prone exposure methods rely on a validation or calibration sample, or on a fully specified error model, to pin down the measurement error parameters. For modelled exposure surfaces such data are often scarce, and the observed data alone cannot separate the true exposure from the error. A Bayesian framework in which the error parameters enter through explicit priors, informed by whatever calibration information exists, allows the influence of that information to be examined directly. Existing work has addressed categorical causal effects after regression calibration, or continuous exposure-response estimation with multiple imputation / regression calibration, but not a fully Bayesian framework targeting intervention-specific average potential outcomes and contrasts for a latent area-level smoke exposure, with prior sensitivity to the error parameters examined in the analysis.
+   % \item existing error-prone environmental exposure methods are not primarily formulated under a causal inference framework. For approaches that are developed explicitly under the causal inference framework, many do not consider a target causal estimand defined by the average potential outcomes at intervention contrasts, which are often the most interpretable causal targets in epidemiologic applications.
+    \item \textbf{Limited integration with individual-level health outcomes.} Available approaches have focused largely on aggregated settings, whereas many environmental health studies involve individual-level outcomes linked to area-level exposures. Specifically, much of the existing literature on wildfire smoke exposure focuses on acute health outcomes such as mortality or cardiorespiratory events and is often implemented at aggregated spatial levels. Mental health outcomes such as incident depression remain comparatively understudied in the context of wildfire smoke exposure despite increasing evidence that wildfire events may have broader health consequences. A model that links postal-code exposure histories to \emph{individual} incident mental health outcomes is both scientifically timely and methodologically informative.
+
+    \item \textbf{Insufficient simulation evidence on equity-relevant bias patterns.} There is limited simulation evidence evaluating how spatially structured exposure error affects causal inference in environmental epidemiology. In particular, few studies consider settings that reflect real-world exposure systems—such as sparse monitoring networks, spatially correlated exposures, and prediction errors that vary systematically with factors like rurality or socioeconomic status. As a result, it remains unclear when naive analyses yield biased estimates and when proposed correction methods meaningfully improve inference.
+\end{itemize}
+
+%While these approaches represent important advances, many existing models assume relatively simple exposure error structures and do not account for heterogeneity in exposure uncertainty across individuals or geographic regions.
+
+%Despite major progress, three gaps motivate this MSc thesis:
+
+%\begin{enumerate}[label=(\roman*), leftmargin=2em]
+%\item \textbf{Limited integration with individual-level mental health outcomes.}
+%Much of the existing literature on wildfire smoke exposure focuses on acute health outcomes such as mortality or cardiorespiratory events and is often implemented at aggregated spatial levels. Mental health outcomes such as incident depression remain comparatively understudied in the context of wildfire smoke exposure despite increasing evidence that wildfire events may have broader health consequences. A model that links postal-code exposure histories to \emph{individual} incident mental health outcomes is both scientifically timely and methodologically informative.
+
+%\item \textbf{Insufficient simulation evidence on equity-relevant bias patterns.}
+%There is limited simulation evidence evaluating how spatially structured exposure error may affect causal inference in environmental epidemiology. In particular, relatively little work has examined scenarios reflecting Canadian exposure infrastructure characterized by sparse monitoring networks, spatially correlated exposure processes, and exposure prediction errors that vary systematically with covariates related to rurality or socioeconomic status. Such simulations can quantify when naive analyses are biased and when proposed corrections improve calibration and inference.
+%\end{enumerate}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Objectives}
+
+The overarching goal is to develop and evaluate a fully Bayesian causal inference method for latent postal-code-level ambient
+wildfire-smoke PM$_{2.5}$ exposure that is measured with error,
+with application to individual incident cognitive impairment.
+
+Specifically, motivated by the limitations of existing literature, this thesis will develop a Bayesian causal inference framework for wildfire smoke PM$_{2.5}$ exposure that incorporates exposure measurement error, with priors on the error parameters that encode external calibration information, when exposures are assigned at the postal-code level. By explicitly modelling uncertainty in environmental exposure estimates while estimating causal exposure–response relationships, this work aims to provide improved tools for studying the health impacts of wildfire smoke in population health datasets.
+
+Our proposed method differs from existing error-prone causal works in both target and inferential strategy. Rather than estimating a smoothed continuous exposure-response curve through a multiple-imputation procedure or through regression calibration, we target posterior distributions of average potential outcomes and causal contrasts under specified exposure interventions. Motivated by these limitations, this thesis will develop a
+Bayesian causal inference framework via g-computation for wildfire-smoke PM$_{2.5}$
+exposure in which the measurement error parameters of the postal-code-level
+surrogate receive explicit priors, so that the influence of the assumed error structure can be examined in sensitivity analyses. Further, we will consider loosening unnecessary parametric assumptions on the covariate distribution via a non-parametric Bayesian bootstrap.
+
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Methods}
+
+\subsection{Notation}
+
+Let $i=1,\ldots,I$ index areal units. For area $i$, let $Y_i$ denote the observed outcome (a count of health events), let $N_i$ denote the population size, and let $X_i$ denote a vector of area-level pre-exposure covariates. Let $A_i$ denote the latent true area-level exposure and let $Z_i$ denote the observed error-prone exposure surrogate.
+
+We write
+$
+\mathcal D^{\mathrm{obs}}
+=
+\left\{
+Y_{i},\,N_i,\,X_i,\,Z_i:
+i=1,\ldots,I
+\right\}
+$
+for the observed data and
+$
+\mathcal D^{\mathrm{comp}}
+=
+\left\{
+Y_{i},\,N_i,\,X_i,\,Z_i,\,A_i:
+i=1,\ldots,I
+\right\}
+$
+for the corresponding complete data, where the latent true exposures $\{A_i\}_{i=1}^I$ are unobserved.
+
+Let $W$ denote the known spatial structure among areal units, for example a binary adjacency matrix. We treat $W$ as fixed and use it to define the prior dependence structure of a latent spatial random effect $\phi=(\phi_1,\ldots,\phi_I)^\top$ in the outcome model. Thus, $W$ is not modelled as a random variable, but a known design object that indexes spatial dependence. This specification matches with the usual role of an adjacency matrix in CAR-type spatial models and with standard spatial causal formulations.
+
+
+% DAG
+\begin{figure}[htbp]
+\centering
+\resizebox{0.4\textwidth}{!}{
+\begin{tikzpicture}[
+    >=stealth,
+    node distance=1.8cm and 1.8cm,
+    every node/.style={font=\small},
+    obs/.style={draw, circle, minimum size=1cm, align=center},
+    outcome/.style={rectangle, draw, minimum size=1cm, fill=gray!20},
+    latent/.style={draw, circle, dashed, minimum size=1cm, align=center}
+]
+
+% Nodes
+\node[obs]    (X)   at (0,  0) {$X_i$};
+\node[latent] (A)   at (3,  0) {$A_i$};
+\node[obs]    (Z)   at (6,  0) {$Z_i$};
+\node[latent] (phi) at (0, -3) {$\phi_i$};
+\node[outcome](Y)   at (3, -3) {$Y_i$};
+
+% Arrows
+\draw[->] (X) -- (A);
+\draw[->] (A) -- (Z);
+\draw[->] (X) -- (Y);
+\draw[->] (A) -- (Y);
+\draw[->] (phi) -- (Y);
+\end{tikzpicture}
+}
+\caption{Causal directed acyclic graph for the proposed Bayesian causal inference framework with error-prone environmental exposure. $A_i$ denotes the latent true
+postal-code-level ambient wildfire-smoke PM$_{2.5}$ exposure,
+$Z_i$ the observed error-prone surrogate, $X_i$ area-level
+pre-exposure confounders, $\phi_i$ a latent spatial random
+effect in the outcome model, and $Y_i$ the area-level count outcome for area $i$ (with population offset $N_i$).}
+\label{fig:1}
+\end{figure}
+
+\subsection{Causal assumptions and estimand}
+
+We adopt the potential outcomes framework. Let $Y_{i}(a)$ denote the potential count that would be observed in area $i$ under an intervention that sets the latent true exposure in area $i$ to level $a$, and let $R_i(a)=Y_i(a)/N_i$ denote the corresponding event rate. Our target estimand is the average potential outcome rate per 1000 people under exposure level $a$,
+\begin{align}
+\mu(a)
+&=
+1000\,\mathbb E\{R_{i}(a)\},
+\label{eq:apo_target}
+\end{align}
+where the expectation is taken with respect to the target population distribution of the measured area-level covariates and the spatial effect.
+
+Because the latent true exposure $A_i$ is not observed, it is helpful to distinguish two levels of assumptions. First, if $A_i$ were observed, then the causal estimand in \eqref{eq:apo_target} would be identified from standard causal assumptions. Second, in the actual observed data, only the error-prone surrogate $Z_i$ is available, so inference additionally relies on assumptions about the exposure measurement error model that links $Z_i$ to $A_i$.
+
+
+\paragraph{Consistency.}
+For each area, if the latent true exposure in area $i$ equals $a$, then
+$Y_{i}=Y_{i}(a)$.
+That is, the observed outcome equals the potential outcome under the realized latent true exposure.
+
+\paragraph{Conditional exchangeability.}
+For all exposure levels $a$ in the support of interest,
+$
+Y_{i}(a) \perp A_i \mid X_i,\phi_i.
+$
+That is, conditional on the measured area-level pre-exposure covariates and the spatial effect, the latent true exposure is assumed independent of the potential outcomes.
+
+\paragraph{Positivity.}
+For all covariate values $(x,u)$ with positive probability in the target population,
+$
+f_{A\mid X,\phi}(a\mid x,u)>0
+$
+for the exposure levels $a$ under consideration.
+
+\paragraph{No interference.}
+We assume that one area’s exposure does not directly alter another area’s potential outcomes beyond what is encoded through its own exposure level. Equivalently, the potential outcome for area $i$ is indexed by the exposure assigned to area $i$ only. Here, spatial dependence in the observed data is represented through the latent spatial effect rather than through spillover in the outcome-generating mechanism.
+
+Under these assumptions, the average potential outcome rate is identified by the g-formula
+\begin{align}
+\mu(a)
+&=
+1000\,\mathbb E\{R_{i}(a)\} \nonumber\\
+&=
+1000\int \mathbb E\{R_{i}(a)\mid X_i=x,\phi_i=u\}\,dP(x,u) \nonumber\\
+&=
+1000\int \mathbb E\{R_{i}(a)\mid A_i=a,X_i=x,\phi_i=u\}\,dP(x,u) \nonumber\\
+&=
+1000\int \mathbb E\{Y_{i}/N_i\mid A_i=a,X_i=x,\phi_i=u\}\,dP(x,u),
+\label{eq:gformula_identification_proof}
+\end{align}
+where $P(x,u)$ denotes the target population distribution of the area-level covariates and the spatial effect $(X_i,\phi_i)$.
+
+In the present problem, however, $A_i$ is not observed. Instead, we observe the surrogate exposure $Z_i$. Therefore, identification and estimation from the observed data additionally rely on assumptions about the exposure measurement error mechanism. In particular, the proposed Bayesian model assumes that $Z_i$ is linked to the latent true exposure $A_i$ through a measurement error model, and that the latent exposure process itself can be modelled using measured area-level covariates. Thus, causal inference for $\mu(a)$ is based not only on the standard causal assumptions above, but also on the modelling assumptions used to recover information about the unobserved exposure $A_i$ from the observed surrogate $Z_i$.
+
+\paragraph{Exposure measurement error.}
+Because $A_i$ is not observed, causal inference from the observed
+data further relies on assumptions about the relationship between
+the surrogate $Z_i$ and the latent exposure $A_i$. We
+assume a non-differential surrogate mechanism, $Y_{i} \perp Z_i \mid A_i,X_i,\phi_i$, where conditioning on the latent true area-level exposure and measured covariates, the surrogate exposure carries no additional
+information about the outcome. Furthermore, we assume that any information used
+to learn the relationship between $Z_i$ and $A_i$ is
+transportable to the target study population. When direct
+calibration data are unavailable, posterior inference about $A_i$
+is necessarily more model- and prior-dependent, so the measurement error specification will be examined in
+sensitivity analyses.
+
+\subsection{Proposed Bayesian g-computation with error-prone environmental exposure}
+
+To avoid overloading notation, we use distinct parameter blocks for the different model components. Let $\eta_Y$, $\eta_Z$, and $\eta_A$ denote the parameters of the outcome model, the exposure measurement error model, and the latent true exposure model, respectively. Let $\psi_\phi$ denote the hyperparameters governing the spatial prior. For compact posterior notation, we write
+$
+\Theta=(\eta_Y,\eta_Z,\eta_A,\phi,\psi_\phi).
+$
+
+We specify three linked model components: an outcome model with spatial dependence, an exposure measurement error model, and a latent true exposure model. To keep the focus on the exposure measurement error problem, we do not impose a fully parametric model on the nuisance covariate distribution used for standardization. Instead, we estimate that distribution nonparametrically using the Bayesian bootstrap.
+
+First, the conditional outcome model is
+\begin{align}
+Y_{i}\mid A_i,X_i,\phi_i,N_i
+&\sim
+f_Y\!\left(\cdot \mid A_i,X_i,\phi_i,N_i;\eta_Y\right),
+\label{eq:outcome_model}
+\end{align}
+for example a Poisson model with a log population offset, $\log \mu_i = \log N_i + \beta_0 + g(A_i;\beta_A) + X_i^\top\beta_X + \phi_i$, where $g$ is the exposure effect.
+
+Second, the observed error-prone exposure is linked to the latent true exposure through
+\begin{align}
+Z_i\mid A_i
+&\sim
+f_Z\!\left(\cdot \mid A_i;\eta_Z\right).
+\label{eq:measurement_model}
+\end{align}
+
+Third, the latent true exposure model is
+\begin{align}
+A_i\mid X_i
+&\sim
+f_A\!\left(\cdot \mid X_i;\eta_A\right).
+\label{eq:latent_exposure_model}
+\end{align}
+Spatial dependence is introduced through a latent spatial random effect in the outcome model,
+\begin{align}
+\phi \mid W,\psi_\phi
+&\sim
+f_\phi\!\left(\cdot \mid W;\psi_\phi\right).
+\label{eq:spatial_prior}
+\end{align}
+For areal data, a common choice is a conditional autoregressive prior, with $W$ the known adjacency matrix. In this formulation, the spatial effect captures unmeasured area-level features that affect the outcome rate, which keeps the exposure model simple.
+
+Under the causal assumptions above, if the latent true exposure $A_i$ were observed, inference for $\mu(a)$ would proceed by averaging the potential outcome rate under intervention level $a$ over the target covariate distribution. $A_i$ is not observed. Therefore, posterior inference for $\mu(a)$ additionally relies on the assumed measurement error model for $Z_i\mid A_i$ and the latent exposure model for $A_i\mid X_i$. When external calibration data are available, they can be used to
+inform $\eta_Z$ through an augmented calibration likelihood or
+through informative priors. When such calibration information is
+limited, inference for $A_i$ becomes more dependent on the joint
+latent exposure and surrogate model assumptions.
+
+Because the covariate distribution is handled nonparametrically, we write the likelihood conditional on the observed covariates $(N,X)$. The complete-data likelihood, conditional on the fixed spatial structure $W$, is
+\begin{align}
+L_c(\eta_Y,\eta_Z,\eta_A,\phi,\psi_\phi;Y,Z,A\mid N,X,W)
+&=
+\left\{
+\prod_{i=1}^I
+f_Y\!\left(
+Y_{i}\mid A_i,X_i,\phi_i,N_i;\eta_Y
+\right)
+\right\}
+\left\{
+\prod_{i=1}^I
+f_Z\!\left(
+Z_i\mid A_i;\eta_Z
+\right)
+\right\}
+\nonumber\\
+&\qquad\times
+\left\{
+\prod_{i=1}^I
+f_A\!\left(
+A_i\mid X_i;\eta_A
+\right)
+\right\}
+f_\phi\!\left(\phi\mid W;\psi_\phi\right).
+\label{eq:complete_likelihood}
+\end{align}
+
+Because the latent true exposures $\{A_i\}_{i=1}^I$ are unobserved, the observed-data likelihood is obtained by integrating over the latent exposures:
+\begin{align}
+L_o(\eta_Y,\eta_Z,\eta_A,\phi,\psi_\phi;Y,Z\mid N,X,W)
+&=
+\int
+L_c(\eta_Y,\eta_Z,\eta_A,\phi,\psi_\phi;Y,Z,A\mid N,X,W)\,dA.
+\label{eq:observed_likelihood}
+\end{align}
+
+Let $\pi_Y(\eta_Y)$, $\pi_Z(\eta_Z)$, $\pi_A(\eta_A)$, and $\pi_{\psi}(\psi_\phi)$ denote prior distributions of the corresponding model parameters. The joint posterior distribution under the augmented-data formulation is
+\begin{align}
+p(A,\phi,\eta_Y,\eta_Z,\eta_A,\psi_\phi
+\mid Y,Z,N,X,W)
+&\propto
+L_c(\eta_Y,\eta_Z,\eta_A,\phi,\psi_\phi;Y,Z,A\mid N,X,W)
+\nonumber\\
+&\qquad\times
+\pi_Y(\eta_Y)\pi_Z(\eta_Z)\pi_A(\eta_A)\pi_{\psi}(\psi_\phi).
+\label{eq:posterior_distribution}
+\end{align}
+Equivalently,
+$
+p(A,\Theta\mid Y,Z,N,X,W)
+\propto
+L_c(\Theta;Y,Z,A\mid N,X,W)\,\pi(\Theta),
+$
+where $\Theta=(\eta_Y,\eta_Z,\eta_A,\phi,\psi_\phi)$ and $\pi(\Theta)$ denotes the joint prior over the model parameters. To avoid unnecessary parametric assumptions on the nuisance covariate distribution while keeping the methodological emphasis on the latent exposure and exposure measurement error components, we model the observed area-level covariates $X_i$ (together with the estimated spatial effects $\phi_i$) nonparametrically using Bayesian bootstrap \citep{oganisian2021practical_bayes_causal}.
+
+%Because this joint posterior conditions on $(Y,Z)$ simultaneously, the outcome data can inform posterior draws of the latent exposures $A_i$. This is coherent under a fully Bayesian joint model, but it also introduces outcome-to-exposure feedback. We will therefore also consider an alternative modularized analysis in which the latent exposure and measurement error components are estimated without conditioning on $Y$, and the resulting posterior draws are then carried forward into the g-computation step.
+
+\subsection{Proposed Bayesian estimation algorithm}
+
+Posterior computation proceeds by Markov chain Monte Carlo under
+the model in \eqref{eq:posterior_distribution}. Let
+$M$ denote the number of retained posterior draws after
+burn-in. For each draw $m=1,\ldots,M$, we iteratively:
+\begin{enumerate}
+\item sample
+$
+\left(
+A^{(m)},\phi^{(m)},\eta_Y^{(m)},\eta_Z^{(m)},\eta_A^{(m)},\psi_\phi^{(m)}
+\right)
+$
+from the joint posterior
+$
+p(A,\phi,\eta_Y,\eta_Z,\eta_A,\psi_\phi\mid Y,Z,N,X,W);
+$
+
+\item draw Bayesian bootstrap weights
+$
+\{p_{i}^{(m)}: i=1,\ldots,I\}
+\sim \mathrm{Dirichlet}(1,\ldots,1)
+$
+over the $I$ areas;
+
+\item for each intervention level $a$ of interest, compute the conditional outcome rate per 1000 for each area,
+\begin{align*}
+\widehat\mu_{i}^{(m)}(a)
+&=
+1000\,\mathbb E\!\left\{
+Y_{i}/N_i\mid A_i=a,X_i,\phi_i^{(m)};\eta_Y^{(m)}
+\right\},
+\qquad i=1,\ldots,I;
+\end{align*}
+
+\item average using the Bayesian bootstrap weights,
+\begin{align*}
+\mu^{(m)}(a)
+&=
+\sum_{i=1}^I
+p_{i}^{(m)} \widehat\mu_{i}^{(m)}(a),
+\end{align*}
+where $\sum_{i=1}^I p_{i}^{(m)}=1$;
+
+\item for any two exposure levels $a$ and $a'$, compute the posterior draw of the causal contrast
+$
+\Delta^{(m)}(a,a')
+=
+\mu^{(m)}(a)-\mu^{(m)}(a').
+$
+\end{enumerate}
+
+Posterior summaries for the average potential outcome and causal contrast are obtained from the empirical distributions of $\{\mu^{(m)}(a)\}_{m=1}^M$ and $\{\Delta^{(m)}(a,a')\}_{m=1}^M$.
+
+\section{Simulation Study}
+
+We designed the simulation study to evaluate uncertainty propagation
+under varying degrees of measurement error and varying prior information about the error. In each scenario, we compared the proposed method with an oracle analysis using the true exposure, a naive analysis using the observed error-prone exposure, and a regression-calibration-type approach, such as the method of \citet{josey2023epe_erf}. Performance was assessed in terms of bias, RMSE, interval coverage, and interval width for the average potential outcome rates and causal contrasts at the 25th, 50th and 75th percentiles of the true exposure and across a grid of intervention levels, under varying degrees of reliability, effect size, confounding strength, sample size, and prior information on the measurement error parameters.
+
+Let $i = 1, \ldots, I$ index areas on a square grid. For each area $i$, let:
+
+\begin{itemize}
+  \item $Y_i$ denote the observed count outcome (number of health events)
+  \item $N_i$ denote the population size (offset)
+  \item $A_i$ denote the latent true area-level PM$_{2.5}$ exposure (unobserved)
+  \item $Z_i$ denote the observed error-prone surrogate exposure
+  \item $\mathbf{X}_i = (X_{i1}, X_{i2}, X_{i3}, X_{i4})^\top$ denote area-level confounders
+  \item $\phi_i$ denote the spatial random effect on the outcome model
+\end{itemize}
+
+For each area we generate four area-level confounders: two standard normal, one right-skewed and one binary,
+\begin{equation}
+  X_{i1}, X_{i4} \overset{\text{iid}}{\sim} \mathcal{N}(0, 1), \qquad
+  X_{i2} = (G_i - 2)/\sqrt{2},\; G_i \overset{\text{iid}}{\sim} \mathrm{Gamma}(2, 1), \qquad
+  X_{i3} \overset{\text{iid}}{\sim} \mathrm{Bernoulli}(0.5).
+\end{equation}
+Area population sizes are drawn on the log scale and rounded to whole numbers:
+\begin{equation}
+  \log N_i \overset{\text{iid}}{\sim} \mathcal{N}(8.5,\, 1.2^2).
+\end{equation}
+
+The latent true area-level exposure $A_i$ is generated from a Normal distribution whose mean depends on the area-level confounders,
+\begin{equation}
+  A_i \mid \mathbf{X}_i \sim \mathcal{N}\left(\gamma_0 + \mathbf{X}_i^\top\bm{\gamma},\; \sigma_A^2\right),
+\end{equation}
+with $\gamma_0 = 10$, $\bm{\gamma} = (-0.75, 0.75, -0.75, 0.75)^\top$ and $\sigma_A = 1.5$.
+
+The observed error-prone surrogate $Z_i$ is generated from a Normal distribution centred on a linear function of the true exposure,
+\begin{equation}
+    Z_i \mid A_i \sim \mathcal{N}(\beta_{Z0} + \beta_{Z1}A_i,\; \sigma^2_Z).
+\end{equation}
+We consider two versions. In the base version $\beta_{Z0} = 0$ and $\beta_{Z1} = 1$, so $Z_i$ is the true exposure plus independent noise (classical error). In the extension $\beta_{Z0}$ and $\beta_{Z1}$ are unknown bias parameters, with true values $\beta_{Z0} = 1$ and $\beta_{Z1} = 0.8$.
+\begin{itemize}
+  \item $\beta_{Z0}$: a constant shift between the surrogate and the true exposure.
+  \item $\beta_{Z1}$: scaling of the true exposure in the surrogate.
+  \item $\sigma_Z^2$: variance of the measurement error, controlling the magnitude of noise.
+\end{itemize}
+Given $\beta_{Z1}$, the data identify only the total variance of $Z_i$ given $\mathbf{X}_i$, $s^2 = \beta_{Z1}^2\sigma_A^2 + \sigma_Z^2$, and not how it splits between the exposure and the error. We therefore parameterise the error through the reliability ratio
+\begin{equation}
+  \lambda = \frac{\beta_{Z1}^2\sigma_A^2}{\beta_{Z1}^2\sigma_A^2 + \sigma_Z^2} \in (0, 1),
+\end{equation}
+so that $\sigma_A = \sqrt{\lambda}\, s/\beta_{Z1}$ and $\sigma_Z = \sqrt{1-\lambda}\, s$. The true reliability is $\lambda = 1.5^2/(1.5^2 + 1^2) \approx 0.69$, which gives $\sigma_Z = 1$ in the base version and $\sigma_Z = 0.8$ in the extension. In the base version $\lambda$ is the single bias parameter, and in the extension $\beta_{Z0}$, $\beta_{Z1}$ and $\lambda$ are all bias parameters.
+
+We assign a mean-zero proper conditional autoregressive (CAR) prior for the random intercepts of the outcome model $\bm{\phi} = (\phi_1, \ldots, \phi_I)^\top$:
+\begin{equation}
+  \bm{\phi} \mid \rho \sim
+  \mathcal{N}\!\left(\mathbf{0},\; (\mathbf{D}_W - \rho \mathbf{W})^{-1}\right),
+\end{equation}
+where $\mathbf{W}$ is the $I \times I$ first-order adjacency matrix, $\mathbf{D}_W = \text{diag}(\mathbf{W}\mathbf{1})$ is the diagonal degree matrix containing the number of neighbours for each region, and $\rho \in [0, 1)$ controls the strength of spatial dependence. We set $\rho = 0.9$ and then rescale $\bm{\phi}$ to have mean 0 and standard deviation 0.3.
+
+The area-level count outcome $Y_i$ is generated from a Poisson distribution with mean $\mu_i = N_i \cdot \exp(\eta_i)$:
+\begin{equation}
+  Y_i \mid A_i, \mathbf{X}_i, N_i, \phi_i \sim \text{Poisson}(N_i \cdot \exp(\eta_i))
+\end{equation}
+where $\log(N_i)$ enters as an offset and
+\begin{equation}
+  \eta_i = -3 + 0.30\,(A_i - 10) - 0.05\,(A_i - 10)^2 - 0.5 X_{i1} - 0.25 X_{i2} + 0.25 X_{i3} + 0.5 X_{i4} + \phi_i.
+\end{equation}
+The exposure effect is quadratic in the true exposure, so the outcome model fitted to the data is correctly specified. The estimand is the average rate per 1000 people if every area had exposure $a$,
+\begin{equation}
+  \mu(a) = 1000\,\mathbb{E}[\exp(\eta_i(a))],
+\end{equation}
+where $\eta_i(a)$ denotes $\eta_i$ evaluated at $A_i = a$ with $\mathbf{X}_i$ and $\phi_i$ held at their values. We report it at the 25th, 50th and 75th percentiles of the true exposure (about 8.3, 9.6 and 11.0) and on the grid $a = 6, 7, \ldots, 14$, together with the contrasts $\mu(a_{75}) - \mu(a_{25})$ and $\mu(a_{50}) - \mu(a_{25})$. The true $\mu(a)$ is calculated once by Monte Carlo from the data generating mechanism and serves as the benchmark for evaluating bias. It is estimated from the data by Bayesian g-computation with Dirichlet weights over the areas, as in the algorithm above.
+
+\paragraph{Priors.}
+In practice, priors on the error parameters would be informed by calibration or validation information. In the simulation we vary how informative and how correct they are. All fits use uniform priors on $\lambda$: non-informative $\mathrm{U}(0, 1)$, informative $\mathrm{U}(0.6, 0.8)$ centred on the true value, and two informative priors centred too low and too high, $\mathrm{U}(0.45, 0.65)$ and $\mathrm{U}(0.75, 0.95)$. In the extension $\beta_{Z0}$ and $\beta_{Z1}$ receive normal priors. For each spread the two fits share the same standard deviation and differ only in the centre, either no bias ($\beta_{Z0} = 0$, $\beta_{Z1} = 1$) or the truth. The spread is tight (standard deviations 0.25 and 0.05) or wide (0.5 and 0.1), and $\beta_{Z1}$ is restricted to be positive. All other parameters receive the same weakly informative priors in every fit.
+
+\paragraph{Scenarios.}
+We start from a base case and change one lever at a time. Each scenario is run for both versions of the measurement model.
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Lever & Base & Alternatives \\
+\midrule
+Number of areas $I$ & 400 & 2500 \\
+Reliability $\lambda$ & 0.69 & 0.5, 0.9 \\
+Effect size $(\beta_{A1}, \beta_{A2})$ & $(0.30, -0.05)$ & a weaker curve, $(0.15, -0.025)$ \\
+Confounding (scale on $\bm{\gamma}$ and $\bm{\beta}_X$) & weak ($\times 1$) & strong ($\times 2$) \\
+\bottomrule
+\end{tabular}
+\end{center}
+A fit counts as converged when $\hat R < 1.01$, the bulk and tail effective sample sizes exceed 400 for the key parameters, and there are at most 5 divergent transitions out of 6000 draws. We report results for all fits, and use the converged fits only as a check.
+
+\section{Summary of Parameters}
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Parameter & Default value & Description \\
+\midrule
+$I$ & 400 or 2500 & Number of areas \\
+$\gamma_0$ & 10 & Intercept of the exposure model \\
+$\bm{\gamma}$ & $(-0.75, 0.75, -0.75, 0.75)$ & Confounder effects on exposure \\
+$\sigma_A$ & 1.5 & SD of true exposure given $\mathbf{X}_i$ \\
+$\beta_{Z0}$ & 0 (base) or 1 (extension) & Shift in the surrogate \\
+$\beta_{Z1}$ & 1 (base) or 0.8 (extension) & Exposure scaling in surrogate \\
+$\sigma_Z$ & 1 (base) or 0.8 (extension) & Measurement error SD \\
+$\lambda$ & 0.69 & Reliability ratio \\
+$\log N_i$ & $\mathcal{N}(8.5, 1.2^2)$ & Log area population size \\
+$\beta_0$ & $-3$ & Outcome intercept \\
+$(\beta_{A1}, \beta_{A2})$ & $(0.30, -0.05)$ & Linear and quadratic effect of $A_i - 10$ \\
+$\bm{\beta}_X$ & $(-0.5, -0.25, 0.25, 0.5)$ & Confounder effects on outcome \\
+$\rho$ & 0.9 & Spatial correlation in the outcome \\
+SD of $\phi_i$ & 0.3 & Size of the spatial effect \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+This project will estimate the causal effects of wildfire smoke PM$_{2.5}$ on area-level health outcomes in older adults using the data from the Canadian Longitudinal Study of Aging (CLSA). The CLSA is a national longitudinal study on aging that provides repeated measurements of health, memory and cognitive function from over 50 000 Canadians aged 45 to 85 years \citep{raina2009canadian}. In particular, we will estimate the causal effect of baseline cumulative wildfire smoke PM$_{2.5}$ exposure on the individual risk of incident depression at follow-up, using Bayesian g-computation to report interpretable causal contrasts (e.g., risk differences under exposure interventions). The analysis will also consider acute impacts on health system utilization and the effects of repeated exposures over time.
+
+Environmental exposures will be assigned using high-resolution spatiotemporal models linked to residential locations, including wildfire smoke PM$_{2.5}$ estimated from the Canadian Optimized Statistical Smoke Exposure Model (CanOSSEM) \citep{paul2022canossem}. As these exposures are measured at aggregated spatial units, they may not reflect individual-level exposure, introducing measurement error and spatial misalignment. This project addresses this challenge by treating true exposure as a latent variable within a Bayesian causal framework.
+Using Bayesian g-computation, the proposed approach will estimate counterfactual health outcomes under alternative exposure scenarios while incorporating uncertainty due to exposure error. The analysis will compare estimates from naive models that treat exposure as error-free with those obtained under the proposed framework to assess the impact of measurement error on causal effect estimation.
+
+The resulting estimates will provide insight into how wildfire smoke exposures influence health outcomes in older adults, and how accounting for exposure uncertainty may alter conclusions drawn from environmental health studies. These results aim to support more reliable, decision-relevant evidence for population health and climate adaptation.
+
+\section{Limitations}
+There are several limitations of the proposed framework that should be acknowledged. One such limitation is that despite explicitly modeling exposure measurement error, the analysis remains fundamentally constrained by the use of area-level exposure assignments. Environmental exposures derived from models are linked to residential locations such as postal codes and therefore may not capture true individual-level exposure. The proposed framework partially addresses this by modelling a latent area-level exposure $A_i$ as a function of measured area-level characteristics $X_i$, thereby allowing the observed surrogate exposure to be treated as error-prone rather than fixed and error-free. The framework should be interpreted as a first step toward incorporating exposure uncertainty, rather than a complete solution to individual-level exposure misclassification.
+
+The validity of causal effect estimates relies heavily on the correct specification of both the outcome model and the exposure measurement error model. In particular, identification depends on assumptions made about the error model and the relationship between the latent exposure and the outcome. Furthermore, complex spatial structures can introduce bias and challenges for causal estimation. Although spatial dependence may be partially incorporated through area-level covariates or latent spatial effects, more complex phenomena such as spatially structured unmeasured confounding, interference between neighbouring regions, or spillover effects are not explicitly modeled and thus introduce additional bias \citep{papadogeorgou2020causal}. In the Bayesian framework, alternative model specifications can be assessed with different modelling comparative diagnostics such as WAIC or cross-validation, and sensitivity analyses should be employed to assess the impact of misspecified modelling assumptions.
+
+Finally, the proposed analysis assumes a static exposure framework and does not fully capture the dynamic and time-varying nature of environmental exposures. While cumulative exposure measures provide a useful summary, they may obscure temporal patterns that are important for understanding health effects. Extending the framework to longitudinal settings with time-varying exposures introduces additional challenges, since measurement error in time-varying covariates can substantially bias causal estimators \citep{kyle2016correcting}. Future work could explore extensions that address time-varying covariates such as marginal structural models and longitudinal g-computation.
+
+\section{Expected Outcomes and Timeline of Thesis}
+
+The aim of this work is to develop a Bayesian g-computation framework for estimating causal effects under error-prone environmental exposures. The findings will be used to write and defend an MSc thesis in accordance with the requirements set by the Dalla Lana School of Public Health Division of Biostatistics. We also aim to submit a methodological manuscript and to present this work at the 2027 statistical conference. The timeline below provides an approximate research schedule:
+% Please add the following required packages to your document preamble:
+% \usepackage[table,xcdraw]{xcolor}
+% If you use beamer only pass "xcolor=table" option, i.e. \documentclass[xcolor=table]{beamer}
+% Please add the following required packages to your document preamble:
+% \usepackage[table,xcdraw]{xcolor}
+% If you use beamer only pass "xcolor=table" option, i.e. \documentclass[xcolor=table]{beamer}
+\begin{table}[H]
+\scalebox{0.9}{
+\begin{tabular}{|c|cccc|cccc|}
+\hline
+ & \multicolumn{4}{c|}{Year 1} & \multicolumn{4}{c|}{Year 2} \\ \hline
+Time Line For Thesis Project & \multicolumn{1}{c|}{Fall} & \multicolumn{1}{c|}{Winter} & \multicolumn{1}{c|}{Spring} & Summer & \multicolumn{1}{c|}{Fall} & \multicolumn{1}{c|}{Winter} & \multicolumn{1}{c|}{Spring} & Summer \\ \hline
+Course Work & \multicolumn{1}{c|}{\cellcolor[HTML]{002590}{\color[HTML]{FFFFFF} X}} & \multicolumn{1}{c|}{\cellcolor[HTML]{002590}{\color[HTML]{FFFFFF} X}} & \multicolumn{1}{c|}{} &  & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{} &  \\ \hline
+Literature Review & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{\cellcolor[HTML]{002590}{\color[HTML]{FFFFFF} X}} & \multicolumn{1}{c|}{\cellcolor[HTML]{002590}{\color[HTML]{FFFFFF} X}} &  & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{} &  \\ \hline
+Method Development \& Simulation & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{\cellcolor[HTML]{002590}{\color[HTML]{FFFFFF} X}} & \cellcolor[HTML]{002590}{\color[HTML]{FFFFFF} X} & \multicolumn{1}{c|}{\cellcolor[HTML]{002590}{\color[HTML]{FFFFFF} X}} & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{} &  \\ \hline
+Data Analysis & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{} &  & \multicolumn{1}{c|}{\cellcolor[HTML]{002590}{\color[HTML]{FFFFFF} X}} & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{} &  \\ \hline
+Writing \& First Draft & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{} &  & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{\cellcolor[HTML]{002590}{\color[HTML]{FFFFFF} X}} & \multicolumn{1}{c|}{} &  \\ \hline
+Revision \& Final Draft & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{} &  & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{\cellcolor[HTML]{002590}{\color[HTML]{FFFFFF} X}} & \cellcolor[HTML]{002590}{\color[HTML]{FFFFFF} X} \\ \hline
+Defense & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{} &  & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{} & \multicolumn{1}{c|}{} & \cellcolor[HTML]{002590}{\color[HTML]{FFFFFF} X} \\ \hline
+\end{tabular}}
+\end{table}
+%%% Appendix
+
+
+
+
+\begin{comment}
+\section{Frequentist - Sensitivity Function}
+
+Bias formulas for average treatment effects with different treatment histories. We define the confounding function for any pair of treatment histories ( $\overline{a}^j, \overline{a}^i$ )
+
+$$c(\overline{a}^j,\overline{a}^i, \overline{X}) = E(Y^{\overline{a}^j}|\overline{A} = \overline{a}^j, \overline{X}= \overline {x}) - E(Y^{\overline{a}^j}|\overline{A} = \overline{a}^i, \overline{X}= \overline {x})$$
+
+Here, $c(\cdot)$ represents the difference in the mean potential outcome between $Y^{\overline{a}^j}$ and $Y^{\overline{a}^i}}$. In particular setting, if we want to compare the average treatment effect between always treated and never treated, then $\overline{a}^j = \{ 1, 1,\cdots,1\} = \overline{1}$ and $\overline{a}^i = \{ 0, 0,\cdots,0\} =\overline{0}$ for $k$ visits.
+
+If $Y^{\overline{a}} \not \perp {A}_k \mid  (\overline{A}_{k-1},\overline{X}_k)$, then there exists unmeasured confounders $\overline{U}$. For estimate $\theta = E(Y|\overline{A}^j = \overline{a}^j ) - E(Y|\overline{A}^i=\overline{a}^i)$ with a naive estimand $\theta_{\text{neive}} = E[Y|\overline{A}^j \overline{a}^j,\overline{X} = \overline{x}] - E[Y|\overline{A}^i = \overline{a}^i ,\overline{X} = \overline{x}]$ will raise a bias.
+
+Then for $k$ visits time, there will be $2^k$ different treatment history $\overline{A} = \{\overline{A}^1, \overline{A}^2, \cdots, \overline{A}^{2^k} \}$; and let $P_t$ denote as for $t = 1, \cdots , 2^k$, where $P_t = P(A_k|\overline{A}_{k-1},\overline{X}_k)P(A_{k-1}|\overline{A}_{k-2},\overline{X}_{k-1})\cdots P(A_2|A_1,\overline{X}_2)P(A_1|X_1)$
+
+\begin{align}
+E(Y^{\overline{a}^j} | \overline{X}_k) & = \sum^{2^k}_{t=1}E(Y^{\overline{a}^j} |\overline{A}^t,\overline{X}_k)\times P_t \nonumber\\
+& =  E(Y^{\overline{a}^j} |\overline{A}^j,\overline{X}_k)\times P_j + \sum^{2^k}_{t\ne j}E(Y^{\overline{a}^j} |\overline{A}^t,\overline{X}_k)\times P_t\nonumber\\
+& = E(Y^{\overline{a}^j} |\overline{A}^j,\overline{X}_k)\times P_j + \sum^{2^k}_{t\ne j} P_t\times\left(E(Y^{\overline{a}^j} |\overline{A}^j,\overline{X}_k)-c(\overline{A}^j,\overline{A}^t, \overline{X}) \right)\nonumber\\
+& = E(Y^{\overline{a}^j}, \overline{A}^j|\overline{X}_k) -  \sum^{2^k}_{t\ne j} P_t\times c(\overline{A}^j,\overline{A}^t, \overline{X})
+\end{align}
+
+and similarly, $E(Y^{\overline{a}^i} | \overline{X}_k) = E(Y^{\overline{a}^i}, \overline{A}^i|\overline{X}_k) -  \sum^{2^k}_{m\ne i} P_m\times c(\overline{A}^i,\overline{A}^m, \overline{X})$
+
+Therefore,
+
+\begin{align}
+\theta &= E(Y^{\overline{a}^j}|\overline{A}^j,\overline{X}) -E(Y^{\overline{a}^i}|\overline{A}^i,\overline{X})\nonumber\\
+& = E(Y^{\overline{a}^j}, \overline{A}^j|\overline{X}_k) -  \sum^{2^k}_{t\ne j} P_t\times c(\overline{A}^j,\overline{A}^t, \overline{X}) - E(Y^{\overline{a}^i}, \overline{A}^i|\overline{X}_k)+ \sum^{2^k}_{m\ne i} P_m\times c(\overline{A}^i,\overline{A}^m, \overline{X}) \nonumber\\
+& = E(Y^{\overline{a}^j}, \overline{A}^j|\overline{X}_k) - E(Y^{\overline{a}^i}, \overline{A}^i|\overline{X}_k)-  \sum^{2^k}_{t\ne j} P_t\times c(\overline{A}^j,\overline{A}^t, \overline{X}) + \sum^{2^k}_{m\ne i} P_m\times c(\overline{A}^i,\overline{A}^m, \overline{X}) \nonumber\\
+& = E(Y^{\overline{a}^j}, \overline{A}^j|\overline{X}_k) - E(Y^{\overline{a}^i}, \overline{A}^i|\overline{X}_k) - P_i\times c(\overline{A}^j,\overline{A}^i,\overline{X}) + P_j\times c(\overline{A}^i,\overline{A}^j,\overline{X}) -\sum^{2^k}_{t:t\in \overline{A}\backslash \{\overline{A}^i,\overline{A}^j\}} P_t \times (c(\overline{A}^j,\overline{A}^t,\overline{X}
+)-c(\overline{A}^i,\overline{A}^t,\overline{X}))\nonumber
+\end{align}
+
+Hence:
+
+$$\text{bias} =  P_i\times c(\overline{A}^j,\overline{A}^i,\overline{X}) - P_j\times c(\overline{A}^i,\overline{A}^j,\overline{X}) +\sum^{2^k}_{t:t\in \overline{A}\backslash \{\overline{A}^i,\overline{A}^j\}} P_t \times (c(\overline{A}^j,\overline{A}^t,\overline{X}
+)-c(\overline{A}^i,\overline{A}^t,\overline{X}))$$
+
+%% Bias parameter quantity the relationship in magitutde and strength....
+
+%% Model parameter
+%% Specify the bias parameter, tells us the strength and magitude
+%% Clinical minimal difference
+%% Prior Parameter has mean of 0, or log odds = 0; we will consider vague unifrom or normal distribution; if unifrom then the bound will be specified by the outcome and minimal clinical difference.; So if the outcome is binary, then we specify the bias parametef  theta_u \sim unif(-5,5) or Normal(0,3) with an log odd interpreation.
+
+
+
+%% Limitation
+% Parameter method compare to the non-parametric model / Miss specify the distribution of y
+%% We specify the bais parameter on each of outcome on each treatment and observe and unobserve ; Instead of direct specigy on the averging outcome [Treament effect];
+
+%% Shrinkage Prior
+\end{comment}

@@ -1,0 +1,6 @@
+2026-12-15 20:17:46  dataset 1 oracle none done
+2026-12-15 20:17:57  dataset 2 oracle none done
+2026-12-15 20:27:01  dataset 2 joint tight-nobias done
+2026-12-15 20:35:55  dataset 1 joint tight-nobias done
+2026-12-15 20:48:23  dataset 2 joint tight-true done
+2026-12-15 20:57:37  dataset 1 joint tight-true done

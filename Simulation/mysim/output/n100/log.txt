@@ -1,0 +1,32 @@
+2026-12-13 23:46:12  dataset 1 oracle none done
+2026-12-13 23:46:13  dataset 3 oracle none done
+2026-12-13 23:46:13  dataset 4 oracle none done
+2026-12-13 23:46:13  dataset 2 oracle none done
+2026-12-13 23:46:14  dataset 1 naive none done
+2026-12-13 23:46:16  dataset 3 naive none done
+2026-12-13 23:46:16  dataset 4 naive none done
+2026-12-13 23:46:16  dataset 2 naive none done
+2026-12-13 23:46:25  dataset 4 joint non-informative Uniform(0.00, 1.00) done
+2026-12-13 23:46:26  dataset 3 joint non-informative Uniform(0.00, 1.00) done
+2026-12-13 23:46:26  dataset 2 joint non-informative Uniform(0.00, 1.00) done
+2026-12-13 23:46:28  dataset 1 joint non-informative Uniform(0.00, 1.00) done
+2026-12-13 23:46:35  dataset 4 joint informative Uniform(0.60, 0.80) done
+2026-12-13 23:46:35  dataset 2 joint informative Uniform(0.60, 0.80) done
+2026-12-13 23:46:36  dataset 3 joint informative Uniform(0.60, 0.80) done
+2026-12-13 23:46:38  dataset 1 joint informative Uniform(0.60, 0.80) done
+2026-12-13 23:46:38  dataset 5 oracle none done
+2026-12-13 23:46:38  dataset 6 oracle none done
+2026-12-13 23:46:39  dataset 7 oracle none done
+2026-12-13 23:46:40  dataset 8 oracle none done
+2026-12-13 23:46:41  dataset 5 naive none done
+2026-12-13 23:46:41  dataset 6 naive none done
+2026-12-13 23:46:41  dataset 7 naive none done
+2026-12-13 23:46:43  dataset 8 naive none done
+2026-12-13 23:46:50  dataset 5 joint non-informative Uniform(0.00, 1.00) done
+2026-12-13 23:46:51  dataset 7 joint non-informative Uniform(0.00, 1.00) done
+2026-12-13 23:46:52  dataset 6 joint non-informative Uniform(0.00, 1.00) done
+2026-12-13 23:46:52  dataset 8 joint non-informative Uniform(0.00, 1.00) done
+2026-12-13 23:46:57  dataset 7 joint informative Uniform(0.60, 0.80) done
+2026-12-13 23:46:59  dataset 5 joint informative Uniform(0.60, 0.80) done
+2026-12-13 23:47:01  dataset 8 joint informative Uniform(0.60, 0.80) done
+2026-12-13 23:47:01  dataset 6 joint informative Uniform(0.60, 0.80) done

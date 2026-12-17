@@ -1,0 +1,48 @@
+2026-12-14 18:38:59  dataset 3 oracle none done
+2026-12-14 18:38:59  dataset 2 oracle none done
+2026-12-14 18:39:00  dataset 4 oracle none done
+2026-12-14 18:39:00  dataset 1 oracle none done
+2026-12-14 18:39:09  dataset 3 naive none done
+2026-12-14 18:39:09  dataset 2 naive none done
+2026-12-14 18:39:10  dataset 4 naive none done
+2026-12-14 18:39:10  dataset 1 naive none done
+2026-12-14 18:40:08  dataset 1 joint tight no-bias done
+2026-12-14 18:40:08  dataset 2 joint tight no-bias done
+2026-12-14 18:40:13  dataset 4 joint tight no-bias done
+2026-12-14 18:40:37  dataset 3 joint tight no-bias done
+2026-12-14 18:41:10  dataset 1 joint tight true done
+2026-12-14 18:41:11  dataset 2 joint tight true done
+2026-12-14 18:41:21  dataset 4 joint tight true done
+2026-12-14 18:41:46  dataset 3 joint tight true done
+2026-12-14 18:43:11  dataset 1 joint wide no-bias done
+2026-12-14 18:43:14  dataset 2 joint wide no-bias done
+2026-12-14 18:43:30  dataset 4 joint wide no-bias done
+2026-12-14 18:43:54  dataset 3 joint wide no-bias done
+2026-12-14 18:45:20  dataset 1 joint wide true done
+2026-12-14 18:45:26  dataset 2 joint wide true done
+2026-12-14 18:45:37  dataset 5 oracle none done
+2026-12-14 18:45:39  dataset 6 oracle none done
+2026-12-14 18:45:50  dataset 5 naive none done
+2026-12-14 18:45:52  dataset 6 naive none done
+2026-12-14 18:45:56  dataset 4 joint wide true done
+2026-12-14 18:46:08  dataset 7 oracle none done
+2026-12-14 18:46:12  dataset 3 joint wide true done
+2026-12-14 18:46:20  dataset 7 naive none done
+2026-12-14 18:46:25  dataset 8 oracle none done
+2026-12-14 18:46:37  dataset 8 naive none done
+2026-12-14 18:47:03  dataset 6 joint tight no-bias done
+2026-12-14 18:47:04  dataset 5 joint tight no-bias done
+2026-12-14 18:47:34  dataset 7 joint tight no-bias done
+2026-12-14 18:47:51  dataset 8 joint tight no-bias done
+2026-12-14 18:48:11  dataset 6 joint tight true done
+2026-12-14 18:48:15  dataset 5 joint tight true done
+2026-12-14 18:48:48  dataset 7 joint tight true done
+2026-12-14 18:49:02  dataset 8 joint tight true done
+2026-12-14 18:50:14  dataset 6 joint wide no-bias done
+2026-12-14 18:50:24  dataset 5 joint wide no-bias done
+2026-12-14 18:51:15  dataset 8 joint wide no-bias done
+2026-12-14 18:52:17  dataset 6 joint wide true done
+2026-12-14 18:52:22  dataset 5 joint wide true done
+2026-12-14 18:52:24  dataset 7 joint wide no-bias done
+2026-12-14 18:53:10  dataset 8 joint wide true done
+2026-12-14 18:54:02  dataset 7 joint wide true done

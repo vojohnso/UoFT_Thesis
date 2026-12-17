@@ -1,9 +1,5 @@
 library(MASS)
 
-# ============================================================
-# Spatial helpers
-# ============================================================
-
 # Build I x I rook contiguity adjacency matrix for a sqrt(I) x sqrt(I) grid (base R; cells
 # numbered down the columns,
 # the same matrix spdep::nb2mat(spdep::cell2nb(g, g, "rook"), style = "B") gives, without

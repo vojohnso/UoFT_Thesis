@@ -62,9 +62,15 @@ parameters {
   real beta_A1;
   real beta_A2;
   vector[4] beta_X;                // confounder effects on the outcome
-  vector[n] phi;                   // spatial effect
+  vector[n] eta;                   // log expected count of each area
   real<lower=0> tau;               // precision of the spatial effect
   real<lower=0, upper=1> alpha;    // strength of spatial correlation
+}
+
+transformed parameters {
+  // the spatial effect is what is left of eta after the regression part
+  vector[n] phi = eta - (log_Ni + beta0 + beta_A1 * (Z - 10) + beta_A2 * square(Z - 10)
+                         + X * beta_X);
 }
 
 model {
@@ -80,8 +86,7 @@ model {
   phi ~ sparse_car(tau, alpha, W_sparse, D_sparse, lambda, n, W_n);
 
   // outcome
-  Y ~ poisson_log(log_Ni + beta0 + beta_A1 * (Z - 10) + beta_A2 * square(Z - 10)
-                  + X * beta_X + phi);
+  Y ~ poisson_log(eta);
 }
 
 // g-computation: the dose-response curve

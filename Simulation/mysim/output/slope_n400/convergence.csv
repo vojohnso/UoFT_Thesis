@@ -1,0 +1,7 @@
+"scenario","analysis","prior","n_fits","prop_converged","prop_any_divergent","prop_max_treedepth","prop_low_ebfmi","median_runtime_min"
+"slope_n400","joint","tight no-bias",8,1,0,0,0,3.42161655028661
+"slope_n400","joint","tight true",8,1,0,0,0,3.34409444928169
+"slope_n400","joint","wide no-bias",8,1,0.25,0,0,4.71598029136658
+"slope_n400","joint","wide true",8,0.875,0.625,0,0,4.96066169142723
+"slope_n400","naive","none",8,1,0,0,0,0.384248667955399
+"slope_n400","oracle","none",8,1,0,0,0,0.366882942120234

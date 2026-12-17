@@ -1,0 +1,16 @@
+id,model,n_areas,lambda,conf_scale,beta_A1,beta_A2,beta_Z0,beta_Z1,n_datasets,priors,truth_from_prior
+A1,lambda,400,0.69,1,0.3,-0.05,,,1000,non-informative;informative;wrong-low;wrong-high,0
+A2,lambda,2500,0.69,1,0.3,-0.05,,,500,non-informative;informative;wrong-low;wrong-high,0
+A3,lambda,400,0.5,1,0.3,-0.05,,,1000,non-informative;informative;wrong-low;wrong-high,0
+A4,lambda,400,0.9,1,0.3,-0.05,,,1000,non-informative;informative;wrong-low,0
+A5,lambda,400,0.69,1,0.15,-0.025,,,1000,non-informative;informative;wrong-low;wrong-high,0
+A6,lambda,400,0.69,2,0.3,-0.05,,,1000,non-informative;informative;wrong-low;wrong-high,0
+B1,slope,400,0.69,1,0.3,-0.05,1,0.8,500,tight-nobias;tight-true;wide-nobias;wide-true,0
+B2,slope,2500,0.69,1,0.3,-0.05,1,0.8,100,tight-nobias;tight-true,0
+B3,slope,400,0.5,1,0.3,-0.05,1,0.8,500,tight-nobias;tight-true;wide-nobias;wide-true,0
+B4,slope,400,0.9,1,0.3,-0.05,1,0.8,500,tight-nobias;tight-true;wide-nobias;wide-true,0
+B5,slope,400,0.69,1,0.15,-0.025,1,0.8,500,tight-nobias;tight-true;wide-nobias;wide-true,0
+B6,slope,400,0.69,2,0.3,-0.05,1,0.8,500,tight-nobias;tight-true;wide-nobias;wide-true,0
+C1,slope,400,0.69,1,0.3,-0.05,1,0.8,200,tight-true,1
+C2,slope,400,0.69,1,0.3,-0.05,1,0.8,200,wide-true,1
+C3,lambda,400,0.69,1,0.3,-0.05,,,200,informative,1

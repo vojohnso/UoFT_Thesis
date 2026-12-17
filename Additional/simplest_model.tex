@@ -3,127 +3,189 @@
 \geometry{margin=1in}
 \hypersetup{colorlinks=true, linkcolor=blue, urlcolor=blue}
 \setlength{\parskip}{0.5em}
-\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
 
-\title{Simulation set up: the simple case}
+\title{Simulation set up}
 
 \begin{document}
 \maketitle
-We have areas $i = 1, \dots, n$ and we want the effect of the true exposure $A_i$ on the outcome data $Y_i$ but we never observe $A_i$. We only observe an error-prone exposure $Z_i$.
+
+We have areas $i = 1, \dots, n$ and want the effect of the true exposure $A_i$ on the outcome $Y_i$, but $A_i$ is never observed. We observe only an error-prone exposure $Z_i$.
 
 \section{Model}
+
 The model has three parts.
 
-Outcome model:
-
+\paragraph{Outcome model.}
+\begin{align}
+  Y_i &\sim \mathrm{Poisson}(\mu_i), \\
+  \log \mu_i &= \log N_i + \beta_0 + \beta_{A_1}(A_i - 10) + \beta_{A_2}(A_i - 10)^2 + X_i^\top \beta_X + \phi_i,
+\end{align}
+where $X_i = (X_{i1}, X_{i2}, X_{i3}, X_{i4})^\top$, with a conditional autoregressive (CAR) prior on the spatial effect,
 \begin{equation}
-    Y_i \sim \mathrm{Poisson}(\mu_i)
-\end{equation}
-\begin{equation}
-    \log(\mu_i) = \log(N_i) + \beta_0 + \beta_{A_1}(A_i - 10) + \beta_{A_2}(A_i - 10)^2 + X_i^\top \beta_X + \phi_i
-\end{equation}
-
-with a conditional autoregressive (CAR) prior on the spatial effect:
-\begin{equation}
-  \phi \sim N\!\left(0,\; \left[\tau (D - \alpha W)\right]^{-1}\right)
+  \phi \sim \mathcal{N}\!\left(0,\; [\tau (D - \alpha W)]^{-1}\right).
 \end{equation}
 
-Measurement model:
+\paragraph{Measurement model.}
 \begin{equation}
-  Z_i \sim N(\beta_{Z_0} + \beta_{Z_1}A_i, \sigma_Z^2)
+  Z_i \mid A_i \sim \mathcal{N}(\beta_{Z_0} + \beta_{Z_1} A_i,\; \sigma_Z^2).
+\end{equation}
+In the base set up $\beta_{Z_0} = 0$ and $\beta_{Z_1} = 1$ are fixed, giving the classical measurement error model: $Z$ is the true exposure plus independent noise. In the extension both are unknown bias parameters.
+
+\paragraph{Exposure model.}
+\begin{equation}
+  A_i \mid X_i \sim \mathcal{N}(\gamma_0 + X_i^\top \gamma,\; \sigma_A^2).
 \end{equation}
 
-For this scenario the slope ($\beta_{Z_1}$) is fixed at 1 and there is no intercept ($\beta_{Z_0}$), so $Z$ is the true
-exposure plus random noise which is the typical classical error measurement model.
-
-Exposure model:
+\paragraph{Identification and the bias parameters.}
+Integrating out $A_i$ gives
 \begin{equation}
-  A_i \sim N(\gamma_0 + X_i^\top \gamma,\; \sigma_A^2)
+  Z_i \mid X_i \sim \mathcal{N}\!\left(\beta_{Z_0} + \beta_{Z_1}(\gamma_0 + X_i^\top\gamma),\; s^2\right),
+  \qquad s^2 = \beta_{Z_1}^2\sigma_A^2 + \sigma_Z^2.
 \end{equation}
+The data identify the total variance $s^2$ but not how it is split between the exposure and the error. We therefore parameterise the error through the (conditional) reliability ratio
+\begin{equation}
+  \lambda = \frac{\mathrm{Var}(\beta_{Z_1} A \mid X)}{\mathrm{Var}(Z \mid X)}
+  = \frac{\beta_{Z_1}^2\sigma_A^2}{\beta_{Z_1}^2\sigma_A^2 + \sigma_Z^2} \in (0, 1).
+\end{equation}
+Given $\beta_{Z_0}$, $\beta_{Z_1}$ and $\lambda$, the two standard deviations follow:
+\begin{equation}
+  \sigma_A = \frac{\sqrt{\lambda}\, s}{\beta_{Z_1}}, \qquad
+  \sigma_Z = \sqrt{1 - \lambda}\, s.
+\end{equation}
+In the base set up ($\beta_{Z_0} = 0$, $\beta_{Z_1} = 1$), $\lambda$ is the single bias parameter. In the extension all three of $\beta_{Z_0}$, $\beta_{Z_1}$ and $\lambda$ are bias parameters, and their priors encode external knowledge about the exposure measurement error (Fuller, 1987; Carroll et al., 2006; Gustafson, 2004). Here the data do help to learn $\lambda$, because the model is correctly specified, but they say nothing about $\beta_{Z_0}$ and $\beta_{Z_1}$.
 
 \section{Data generating process}
 
-We simulated spatial data with $n = 2500$ areas on a $50 \times 50$ grid. For each area $i$, we simulated four measured confounders $X_{i1}, \dots, X_{i4}$ (two Normal, one right-skewed and one binary), a population size $N_i$, a spatial effect $\phi_i$, a continuous unobserved true exposure $A_i$, a continuous error-prone exposure $Z_i$, and a count outcome $Y_i$. In this section the second argument of the Normal distribution is the standard deviation.
-
+We simulate spatial data on a square grid of $n$ areas, with $n = 400$ ($20 \times 20$) or $n = 2500$ ($50 \times 50$). For each area $i$ we simulate continuous confounders $X_{i1}, X_{i2}, X_{i4}$, a binary confounder $X_{i3}$, a population size $N_i$, a spatial effect $\phi_i$, an unobserved true exposure $A_i$, an error-prone exposure $Z_i$ and a count outcome $Y_i$. Normal distributions below are written as $\mathcal{N}(\text{mean}, \text{SD}^2)$.
 \begin{align*}
-    X_1, X_4 &\sim \mathrm{Normal}(0, 1) \\
-    X_2 &= (G - 2) / \sqrt{2}, \qquad G \sim \mathrm{Gamma}(2, 1) \\
-    X_3 &\sim \mathrm{Bernoulli}(0.5) \\
-  \log N_i &\sim \mathrm{Normal}(8.5,\, 1.2) \\
-  A_i \mid X_i &\sim \mathrm{Normal}\left(10 - 0.75 X_{i1} + 0.75 X_{i2} - 0.75 X_{i3} + 0.75 X_{i4},\;
-    1.5\right) \\
-  Z_i \mid A_i &\sim \mathrm{Normal}\left(A_i,\; 1\right) \\
-  Y_i \mid A_i, X_i, \phi_i &\sim \mathrm{Poisson}(\mu_i) \\
-  \log \mu_i &= \log N_i - 3 + 0.30 (A_i - 10) - 0.05 (A_i - 10)^2 \\
-    &\qquad - 0.5 X_{i1} - 0.25 X_{i2} + 0.25 X_{i3} + 0.5 X_{i4} + \phi_i
+  X_1, X_4 &\sim \mathcal{N}(0, 1) \\
+  X_2 &= (G - 2)/\sqrt{2}, \qquad G \sim \mathrm{Gamma}(2, 1) \\
+  X_3 &\sim \mathrm{Bernoulli}(0.5) \\
+  \log N_i &\sim \mathcal{N}(8.5,\, 1.2^2) \\
+  A \mid X &\sim \mathcal{N}\!\left(10 - 0.75 X_1 + 0.75 X_2 - 0.75 X_3 + 0.75 X_4,\; 1.5^2\right) \\
+  Z \mid A &\sim \mathcal{N}(\beta_{Z_0} + \beta_{Z_1} A,\; \sigma_Z^2) \\
+  Y \mid A, X, \phi &\sim \mathrm{Poisson}(\mu) \\
+  \log \mu &= \log N_i - 3 + 0.30 (A - 10) - 0.05 (A - 10)^2 \\
+    &\qquad - 0.5 X_1 - 0.25 X_2 + 0.25 X_3 + 0.5 X_4 + \phi
 \end{align*}
+The true reliability is $\lambda = 1.5^2 / (1.5^2 + 1^2) = 2.25/3.25 \approx 0.69$ in both versions:
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+ & $\beta_{Z_0}$ & $\beta_{Z_1}$ & $\sigma_Z = \beta_{Z_1}\sigma_A\sqrt{(1 - \lambda)/\lambda}$ \\
+\midrule
+Base (classical error) & 0 & 1 & 1 \\
+Extension (slope and intercept) & 1 & 0.8 & 0.8 \\
+\bottomrule
+\end{tabular}
+\end{center}
 
-$\phi_i$ captures unmeasured features of a location that affect its outcome rate. We use a
-conditional autoregressive (CAR) model, so that areas sharing an edge on the grid have similar
-values:
+The spatial effect $\phi_i$ captures unmeasured features of a location that affect its outcome rate. Areas sharing an edge have similar values:
 \begin{equation*}
-  \phi \sim \mathcal{N}\left(0,\; (D - 0.9\, W)^{-1}\right)
+  \phi \sim \mathcal{N}\!\left(0,\; (D - 0.9\, W)^{-1}\right),
 \end{equation*}
-
-Here $W_{ij} = 1$ if areas $i$ and $j$ are neighbours and 0 otherwise, $D$ is the diagonal matrix with the number of neighbours of each area, and 0.9 controls the strength of the spatial correlation. We then rescale $\phi$ to have mean 0 and standard deviation 0.3.
-
-$N_i$ is rounded to a whole number. The observed data are $(Y_i, Z_i, X_i, N_i)$ and which areas are neighbours. The true exposure $A_i$ and the spatial effect $\phi_i$ are not observed.
+where $W_{ij} = 1$ if areas $i$ and $j$ are neighbours and 0 otherwise, $D$ is diagonal with the number of neighbours of each area, and 0.9 controls the strength of spatial correlation. We rescale $\phi$ to mean 0 and SD 0.3. $N_i$ is rounded to a whole number. The observed data are $(Y, Z, X_1, X_2, X_3, X_4, N)$ and the map. $A$ and $\phi$ are not observed.
 
 \section{Priors}
 
-We fit the joint model twice. The two fits differ only in the priors on the non-identifiable
-parameters. $N^+$ is a normal distribution restricted to positive values, and IG is the inverse
-gamma distribution.
+\paragraph{Priors on the bias parameters.}
+In the base set up only $\lambda$ has a prior that we vary, and all fits use a uniform prior on a range.
 
 \begin{center}
-\begin{tabular}{lllll}
+\begin{tabular}{llc}
 \toprule
-Parameter & Meaning & Non-informative & Informative & Truth \\
+Prior on $\lambda$ & Role & Truth \\
 \midrule
-$\sigma_Z$ & SD of the measurement error & IG$(0.01, 0.01)$ & $N^+(1, 0.15^2)$ & 1 \\
-$\beta_{A1}$ & linear effect of exposure & $N(0, 1)$ & $N(0.30, 0.1^2)$ & 0.30 \\
-$\beta_{A2}$ & quadratic effect of exposure & $N(0, 1)$ & $N(-0.05, 0.1^2)$ & $-0.05$ \\
+$\mathrm{U}(0, 1)$ & non-informative & 0.69 \\
+$\mathrm{U}(0.6, 0.8)$ & informative, centred on the truth & 0.69 \\
+$\mathrm{U}(0.45, 0.65)$ & informative, centred too low & 0.69 \\
+$\mathrm{U}(0.75, 0.95)$ & informative, centred too high & 0.69 \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-The other parameters get the same weak priors in every fit.
+A uniform prior cannot move outside its range, so a range that excludes the truth cannot recover it.
+
+In the extension, $\beta_{Z_0}$ and $\beta_{Z_1}$ get normal priors. Within each spread the two fits share the same standard deviation and differ only in the centre: no bias ($\beta_{Z_0} = 0$, $\beta_{Z_1} = 1$) or the truth. The prior on $\beta_{Z_1}$ is truncated to positive values. The prior on $\lambda$ is $\mathrm{U}(0,1)$ in the no bias fits and $\mathrm{U}(0.6,0.8)$ in the fits centred on the truth.
 
 \begin{center}
-\begin{tabular}{lll}
+\begin{tabular}{llll}
 \toprule
-Parameter & Meaning & Prior \\
+Prior set & $\beta_{Z_0}$ & $\beta_{Z_1}$ & $\lambda$ \\
 \midrule
-$\beta_0$ & outcome intercept & $N(0, 10^2)$ \\
-$\beta_X$ (four) & confounder effects on outcome & $N(0, 10^2)$ \\
-$\tau$ & spatial precision & Gamma$(0.01, 0.01)$ \\
-$\alpha$ & spatial correlation & Beta$(2, 1)$ \\
-$\gamma_0$ & exposure intercept & $N(0, 20^2)$ \\
-$\gamma$ (four) & confounder effects on exposure & $N(0, 10^2)$ \\
-$\sigma_A$ & SD of exposure given $X$ & IG$(0.01, 0.01)$ \\
+Tight, no bias & $\mathcal{N}(0, 0.25^2)$ & $\mathcal{N}(1, 0.05^2)$ & $\mathrm{U}(0, 1)$ \\
+Tight, truth & $\mathcal{N}(1, 0.25^2)$ & $\mathcal{N}(0.8, 0.05^2)$ & $\mathrm{U}(0.6, 0.8)$ \\
+Wide, no bias & $\mathcal{N}(0, 0.5^2)$ & $\mathcal{N}(1, 0.1^2)$ & $\mathrm{U}(0, 1)$ \\
+Wide, truth & $\mathcal{N}(1, 0.5^2)$ & $\mathcal{N}(0.8, 0.1^2)$ & $\mathrm{U}(0.6, 0.8)$ \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-\section{Causal effect}
+\paragraph{Other parameters.}
+All other parameters receive the same weakly informative priors in every fit. $\mathcal{N}^+$ is a normal distribution restricted to positive values.
 
-The main quantity of interest is the dose-response curve $\theta(a)$, the average outcome rate
-if every area had exposure $a$. We estimate it by g-computation. For each posterior draw,
-\begin{equation}
-  \theta(a) = \sum_{i=1}^{n} w_i \exp\left(\beta_0 + \beta_{A_1}(a - 10)
-  + \beta_{A_2}(a - 10)^2 + X_i^\top \beta_X + \phi_i\right)
-\end{equation}
-where $(w_1, \dots, w_n) \sim \mathrm{Dirichlet}(1, \dots, 1)$ (Bayesian bootstrap). A causal
-contrast between any two exposure levels $a$ and $a'$ is then $\theta(a) - \theta(a')$.
+\begin{center}
+\begin{tabular}{p{4.2cm}p{7.3cm}l}
+\toprule
+Parameter & Meaning & Prior (all fits) \\
+\midrule
+$\beta_0$ & outcome intercept & $\mathcal{N}(0, 10^2)$ \\
+$\beta_{A_1}, \beta_{A_2}$ & linear and quadratic exposure effects & $\mathcal{N}(0, 1)$ \\
+$\beta_X$ (four) & confounder effects on outcome & $\mathcal{N}(0, 10^2)$ \\
+$\tau$ & spatial precision & $\mathrm{Gamma}(0.01, 0.01)$ \\
+$\alpha$ & spatial correlation & $\mathrm{Beta}(2, 1)$ \\
+$\gamma_0$ & exposure intercept & $\mathcal{N}(0, 10^2)$ \\
+$\gamma$ (four) & confounder effects on exposure & $\mathcal{N}(0, 10^2)$ \\
+$s$ & total SD of $Z$ given $X$ & $\mathcal{N}^+(0, 5^2)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+In the extension we still sample $\gamma_0$, $\gamma$ and $s$ directly, and $\sigma_A$ and $\sigma_Z$ are derived from $s$, $\lambda$ and $\beta_{Z_1}$. The oracle and naive models use the same priors for the outcome model parameters.
 
 \section{Analyses}
 
 \begin{enumerate}
   \item Oracle: outcome model using the true $A_i$.
   \item Naive: outcome model using $Z_i$ in place of $A_i$.
-  \item Joint model with non-informative priors.
-  \item Joint model with informative priors.
+  \item Joint model, once for each prior in the tables above.
 \end{enumerate}
-The oracle and naive models use $N(0, 1)$ priors on $\beta_{A_1}$ and $\beta_{A_2}$.
+
+\section{Causal effect}
+
+The estimand is the marginal dose--response curve, the expected outcome rate per 1000 people if every area had exposure $a$:
+\begin{equation*}
+  \theta(a) = \frac{1000}{n}\sum_{i=1}^{n} \exp\!\left(\beta_0 + \beta_{A_1}(a - 10) + \beta_{A_2}(a - 10)^2 + X_i^\top \beta_X + \phi_i\right).
+\end{equation*}
+We report it at the 25th, 50th and 75th percentiles of the true exposure (about 8.3, 9.6 and 11.0) and on the grid $a = 6, 7, \dots, 14$. The contrasts are $\theta(a_{75}) - \theta(a_{25})$ and $\theta(a_{50}) - \theta(a_{25})$. The true $\theta(a)$ is calculated once by Monte Carlo from the data generating parameters, so it does not depend on a particular simulated dataset. It is estimated by Bayesian g-computation: for each posterior draw we compute
+\begin{equation*}
+  \hat\theta(a) = 1000\sum_{i=1}^{n} w_i \exp\!\left(\beta_0 + \beta_{A_1}(a - 10) + \beta_{A_2}(a - 10)^2 + X_i^\top \beta_X + \phi_i\right),
+\end{equation*}
+where $(w_1, \dots, w_n) \sim \mathrm{Dirichlet}(1, \dots, 1)$.
+
+\section{Performance measures}
+
+Across simulated datasets we report bias, RMSE, coverage of the 95\% credible interval and mean interval width for $\theta$ at the three percentiles, the two contrasts, $\beta_{A_1}$ and $\beta_{A_2}$. For the joint models we also report the posterior of $\lambda$ (and of $\beta_{Z_0}$ and $\beta_{Z_1}$ in the extension).
+
+We count a fit as converged when $\hat R < 1.01$ and the bulk and tail effective sample sizes exceed 400 for the key parameters, with at most 5 divergent transitions out of 6000 draws. We report results for all fits, and use the converged fits only as a check.
+
+\section{Scenarios}
+
+We start from a base case and change one lever at a time.
+
+\begin{center}
+\begin{tabular}{lll}
+\toprule
+Lever & Base & Alternatives \\
+\midrule
+Number of areas $n$ & 400 & 2500 \\
+Reliability $\lambda$ & 0.69 & 0.5, 0.9 \\
+Effect size $(\beta_{A_1}, \beta_{A_2})$ & $(0.30, -0.05)$ & a weaker curve, $(0.15, -0.025)$ \\
+Confounding (scale on $\gamma_X$ and $\beta_X$) & weak ($\times 1$) & strong ($\times 2$) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Each scenario is run for both the base set up and the extension.
 
 \end{document}

@@ -1,0 +1,123 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\title{Adding a slope and intercept to the measurement model}
+\author{}
+\date{December 15, 2026}
+\begin{document}
+\maketitle
+
+\section*{What changed}
+Until now the measurement model was $Z = A + \text{error}$, with $\lambda$ as the only
+parameter we could not learn. Here the measurement model is
+\[ Z = \beta_0 + \beta_1 A + \text{error}, \]
+with $\lambda = \beta_1^2\sigma_A^2 / (\beta_1^2\sigma_A^2 + \sigma_Z^2)$ the reliability.
+The true values are $\beta_0 = 1$, $\beta_1 = 0.8$ and $\lambda = 0.69$.
+
+$\beta_0$, $\beta_1$ and $\lambda$ are the three parameters we have to supply a prior for. The
+exposure model intercept $\gamma_0$ and confounder slopes $\gamma$, and the total spread $s$ of $Z$
+given $X$, get weak priors and are sampled directly. $\sigma_A$ and $\sigma_Z$ are then worked out
+from $s$, $\lambda$ and $\beta_1$.
+
+Code is in \texttt{Simulation/mysim/scripts/mysim\_slope.R} and \texttt{models/joint\_slope.stan}.
+Setting $\beta_0 = 0$ and $\beta_1 = 1$ gives back the earlier model.
+
+\section*{Priors}
+The idea from the supervisor is to keep the spread the same and change only the centre, either
+on no bias or on the true value. No bias means $\beta_0 = 0$ and $\beta_1 = 1$, not a slope of 0.
+Two spreads were tried. The second number in each normal is the standard deviation.
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+ & $\beta_0$ & $\beta_1$ & $\lambda$ \\
+\midrule
+Tight, no bias & $N(0, 0.25)$ & $N(1, 0.05)$ & $U(0, 1)$ \\
+Tight, truth & $N(1, 0.25)$ & $N(0.8, 0.05)$ & $U(0.6, 0.8)$ \\
+Wide, no bias & $N(0, 0.5)$ & $N(1, 0.1)$ & $U(0, 1)$ \\
+Wide, truth & $N(1, 0.5)$ & $N(0.8, 0.1)$ & $U(0.6, 0.8)$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+For scale, the tight priors put 95\% of their weight within 0.5 of the centre for $\beta_0$ and
+within 0.1 for $\beta_1$. For a typical observed $Z$ of 8.7, the slope range alone allows a true
+exposure anywhere from 8.6 to 11.0, while the 25th and 75th percentiles of the true exposure are
+8.3 and 11.0.
+
+\section*{Setup}
+Eight datasets with 400 areas, and everything else as before: rates per 1000, quadratic effect,
+8000 iterations with 2000 warmup and one chain per fit. The oracle and naive fits use the same
+datasets. One dataset with 2500 areas was run earlier with the wide and tight-halved spreads.
+
+\section*{Results}
+Average over the eight datasets, posterior median with the 95\% interval. The truth is 40, 100
+and 60.
+\begin{center}
+\begin{tabular}{lccc}
+\toprule
+Fit & Rate at 25th & Rate at 75th & 75th minus 25th \\
+\midrule
+Oracle & 40 (37 to 44) & 100 (92 to 110) & 60 (54 to 67) \\
+Naive & 63 (57 to 71) & 111 (100 to 125) & 48 (39 to 58) \\
+Tight, truth & 39 (21 to 66) & 100 (65 to 127) & 59 (43 to 71) \\
+Tight, no bias & 56 (32 to 85) & 121 (98 to 141) & 66 (35 to 81) \\
+Wide, truth & 39 (10 to 92) & 98 (35 to 134) & 55 (19 to 71) \\
+Wide, no bias & 55 (16 to 108) & 116 (63 to 141) & 62 ($-9$ to 81) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{slope_curves.pdf}
+\caption{Average dose-response curve over the eight datasets, with the average 95\% interval.
+The dashed line is the truth.}
+\end{figure}
+
+\begin{itemize}
+\item Tight priors centred on the truth recover the curve. Centred on no bias, the curve is
+shifted and the rates are too high at the low and middle exposures.
+\item A wrong centre can do as badly as ignoring the error. With tight priors on no bias the
+25th percentile rate is 56, against 63 for the naive fit, and the 75th percentile rate is further
+from the truth than the naive one.
+\item The contrast hides most of this. It is 59 and 66 for the two tight fits, so the rates at
+particular exposures and the full curve should be reported as well.
+\item The data still learn $\lambda$, at about 0.69 under every prior. They learn nothing about
+$\beta_0$ or $\beta_1$, whose posteriors just repeat the priors.
+\item The width of the intervals is set by the prior spread and not by the sample size. With tight
+priors on the truth the 25th percentile interval is 45 wide at 400 areas and was 44 at 2500.
+\item The wide priors give intervals around 80 to 100 wide for the rates, which is too wide to
+be useful.
+\end{itemize}
+
+\section*{Things to be careful about}
+\begin{itemize}
+\item Eight datasets is enough to see the pattern but not to report coverage. The intervals for
+the no-bias fits contain the truth mostly because they are so wide.
+\item The posterior for $\beta_1$ stays at its prior (0.80 and 0.79 for the two fits centred on the
+truth, 1.00 and 0.99 for no bias). An earlier version of the model put the weak priors on the
+quantities the data identify (the intercept and slopes of $Z$ given $X$) instead of on $\gamma_0$
+and $\gamma$. It drifted above the prior (0.84 against 0.80 with the wide spread), so the drift came
+from that parameterisation. Its results are in \texttt{output/slope\_n400\_alpha}, and the tight
+fits agree with these to within about 2 on the rates. That earlier run also used
+\texttt{adapt\_delta} 0.8 against 0.9 here.
+\item Five of the eight fits with the wide priors centred on the truth, and two with the wide
+priors on no bias, had between 1 and 6 divergent transitions out of 6000 draws. One had 6 and failed
+the rule of at most 5. R-hat and effective sample sizes were fine in every fit.
+\item The slope model is slow. At 400 areas the median joint fit took about 3 minutes with tight
+priors and 5 with wide priors. The oracle fit also took twice as long as in the earlier run, so part
+of this is a busier computer. The earlier version took 9 to 15 minutes per fit at 2500 areas. The
+full set of scenarios needs the cluster.
+\end{itemize}
+
+\section*{Next}
+\begin{itemize}
+\item Run 100 or more datasets with the true values drawn from the prior to check coverage.
+Eight is far too few for that.
+\item Decide how tight the priors should be. A reasonable approach is to show several spreads and
+say what each level of outside knowledge buys, with the spreads taken from published validation
+studies of PM2.5 models.
+\end{itemize}
+
+\end{document}
