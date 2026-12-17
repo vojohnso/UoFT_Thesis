@@ -3,6 +3,8 @@ Simulation/simple/output/
 *.rds
 Simulation/archive/output/
 Simulation/archive/cluster_upload/
+Simulation/mysim/scripts/*.sh
+Simulation/mysim/scripts/*.sbatch
 
 # macOS / R / LaTeX clutter
 .DS_Store
